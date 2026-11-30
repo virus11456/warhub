@@ -1,0 +1,230 @@
+/* WARHUBS 8-bit theme (2026-11 redesign).
+   Pixel type for structure (titles, numbers, labels, badges); a plain sans for anything you read
+   (news titles, explanations). Limited flat palette, stepped "window" borders, hard drop shadows,
+   segmented meters. Loaded last on the page so it wins over the older inline style blocks. */
+
+body.theme-8bit {
+  /* palette */
+  --bg:#080b12; --bg2:#0d121c; --bg3:#121927; --raise:#1b2436; --sunk:#0a0f18;
+  --border:#2a3550; --border2:#3d4b6b;
+  --text:#dfe6ef; --text-primary:#f2f5fa; --text-dim:#98a4b8;
+  --accent:#4fc3f7; --accent1:#4fc3f7; --accent4:#4fc3f7;   /* structure, links, WATCH */
+  --accent3:#ffc83d;                                         /* ELEVATED / caution */
+  --accent2:#ff6b4a;                                         /* HIGH / danger */
+  --crit:#ff3d6e;                                            /* CRITICAL */
+  --ok:#46d68c;                                              /* LOW / good */
+  --glow:none; --glow-red:none;
+  /* type */
+  --f-pix:'Cubic 11','Share Tech Mono',monospace;
+  --f-num:'Press Start 2P','Cubic 11',monospace;
+  --f-read:'PingFang TC','Noto Sans TC','Microsoft JhengHei','Heiti TC','IBM Plex Sans',system-ui,sans-serif;
+  /* one UI pixel */
+  --px:3px;
+  --win-edge:0 calc(-1*var(--px)) 0 0 var(--edge,var(--border)),0 var(--px) 0 0 var(--edge,var(--border)),
+             calc(-1*var(--px)) 0 0 0 var(--edge,var(--border)),var(--px) 0 0 0 var(--edge,var(--border));
+  --win-drop:calc(3*var(--px)) calc(3*var(--px)) 0 var(--px) rgba(0,0,0,.55);
+
+  background:
+    radial-gradient(circle at 1px 1px,rgba(120,150,210,.07) 1px,transparent 0) 0 0/12px 12px,
+    var(--bg) !important;
+  color:var(--text);
+  font-family:var(--f-read);
+  font-size:15px;
+  line-height:1.7;
+}
+html:has(body.theme-8bit) { background:#080b12; }
+body.theme-8bit .bg-grid { display:none; }
+body.theme-8bit::after {
+  background:repeating-linear-gradient(0deg,rgba(255,255,255,.016) 0 1px,transparent 1px 3px) !important;
+}
+
+/* Older markup sets fonts inline; map them onto the two pixel roles. */
+body.theme-8bit [style*="Share Tech Mono"],
+body.theme-8bit [style*="Orbitron"] { font-family:var(--f-pix) !important; letter-spacing:normal !important; }
+body.theme-8bit [style*="IBM Plex Sans"],
+body.theme-8bit [style*="Noto Sans TC"] { font-family:var(--f-read) !important; }
+body.theme-8bit :is(.section-title,.card-title,.logo,.threat-badge,.ticker-label,.wpi-title,.wpi-badge,
+  .event-tag,.risk-pill,.hero-region-pill,.live-ind,#clock,.fh-tab,.nav-guides,.nav-tg,.language-switch button,
+  .network-links a,.tg-cta-go,.wpi-f-name,.wpi-f-wt,.wpi-f-val,.wpi-level,.wpi-num-lbl,.shop-name,.fold-title) {
+  font-family:var(--f-pix) !important; letter-spacing:normal !important; text-transform:none !important;
+}
+body.theme-8bit :is(.wpi-num,#hero-wpi-num,.threat-number,.hb-score,.rc-score,.big-num) {
+  font-family:var(--f-num) !important; letter-spacing:0 !important;
+}
+body.theme-8bit a:focus-visible,
+body.theme-8bit button:focus-visible,
+body.theme-8bit summary:focus-visible { outline:2px dashed var(--accent3) !important; outline-offset:3px; }
+
+/* ── header as a game HUD ── */
+body.theme-8bit header {
+  background:rgba(8,11,18,.97) !important; backdrop-filter:none !important;
+  border-bottom:var(--px) solid var(--border) !important; padding:0 20px;
+}
+body.theme-8bit .header-inner { max-width:1280px; height:58px; }
+body.theme-8bit .logo { font-family:var(--f-num) !important; font-size:18px !important; color:var(--text-primary) !important; letter-spacing:1px !important; }
+body.theme-8bit .logo span:not(.logo-sub) { color:var(--accent2) !important; }
+body.theme-8bit .logo .logo-sub { font-family:var(--f-pix) !important; font-size:12px !important; letter-spacing:normal !important;
+  border-left:var(--px) solid var(--border); padding-left:12px; margin-left:8px; }
+body.theme-8bit :is(.nav-guides,.nav-tg,.language-switch button) {
+  font-size:12px !important; line-height:1 !important; padding:8px 11px !important; border:0 !important;
+  background:var(--raise) !important; color:var(--text-primary) !important;
+  box-shadow:0 -2px var(--border2),0 2px var(--border2),-2px 0 var(--border2),2px 0 var(--border2),inset 0 -3px rgba(0,0,0,.35) !important;
+  margin:2px 3px; transition:none !important; cursor:pointer;
+}
+body.theme-8bit :is(.nav-guides,.language-switch button):hover { background:#243049 !important; }
+body.theme-8bit .nav-tg { background:#d63c3c !important;
+  box-shadow:0 -2px #8f2323,0 2px #8f2323,-2px 0 #8f2323,2px 0 #8f2323,inset 0 -3px rgba(0,0,0,.3) !important; }
+body.theme-8bit .nav-tg:hover { background:#e64a4a !important; }
+body.theme-8bit :is(.nav-guides,.nav-tg,.language-switch button):active { transform:translateY(2px); }
+body.theme-8bit .language-switch { border:0 !important; background:none !important; gap:4px; }
+body.theme-8bit .language-switch button[aria-pressed="true"] { background:var(--accent) !important; color:#06121c !important; }
+body.theme-8bit .network-links a { font-size:12px !important; color:var(--text-dim) !important; }
+body.theme-8bit .header-status { font-family:var(--f-pix) !important; font-size:12px !important; }
+body.theme-8bit .live-dot { border-radius:0 !important; width:8px; height:8px; background:var(--ok) !important;
+  box-shadow:none !important; animation:px-blink 1s steps(2,start) infinite !important; }
+body.theme-8bit .live-lbl { color:var(--ok); }
+@keyframes px-blink { to { visibility:hidden; } }
+body.theme-8bit .threat-badge { border:0 !important; padding:5px 9px !important; font-size:12px !important;
+  color:#0a0d14 !important; background:var(--accent3) !important; box-shadow:2px 2px 0 rgba(0,0,0,.6) !important; }
+
+/* ticker */
+body.theme-8bit .ticker-wrap { background:var(--bg2) !important; border:0 !important; border-bottom:var(--px) solid var(--border) !important;
+  height:34px !important; margin-bottom:0 !important; }
+body.theme-8bit .ticker-label { position:relative; z-index:2; flex:none; color:#0a0d14 !important; background:var(--accent3) !important; border:0 !important; font-size:12px !important; padding:0 12px !important; }
+body.theme-8bit .ticker-item { font-family:var(--f-pix); font-size:12px; color:var(--text); }
+
+/* ── layout ── */
+body.theme-8bit .container { max-width:1280px; padding:26px 20px 60px; }
+
+/* ── pixel windows ── */
+body.theme-8bit :is(.card,.wpi-section,.hero-strip,.site-disclaimer,#experimental-observations,.cn-banner) {
+  border:0 !important; border-radius:0 !important; background:var(--bg3) !important;
+  box-shadow:var(--win-edge),var(--win-drop) !important;
+  margin:var(--px) var(--px) 30px !important; padding:20px !important;
+}
+body.theme-8bit .card::before { display:none !important; }
+body.theme-8bit .card.folded { padding-bottom:0 !important; }
+body.theme-8bit .card.folded > .win-bar { margin-bottom:0 !important; border-bottom:0; }
+/* window title bar: the header row a card starts with */
+body.theme-8bit .win-bar {
+  margin:-20px -20px 18px !important; padding:10px 20px !important;
+  background:var(--raise); border-bottom:var(--px) solid var(--border);
+  display:flex; align-items:center; gap:.6rem 1rem; flex-wrap:wrap;
+}
+body.theme-8bit .section-title {
+  font-size:20px !important; line-height:1.3 !important; font-weight:400 !important; color:var(--text-primary) !important;
+  border:0 !important; padding:0 !important; gap:.55rem !important;
+}
+body.theme-8bit .section-title .px-ic { width:22px; height:22px; }
+body.theme-8bit .win-bar > .section-title { margin:0 !important; }
+body.theme-8bit .win-bar > .section-title::after {
+  content:""; width:72px; height:6px; margin-left:.4rem; opacity:.7;
+  background:repeating-linear-gradient(90deg,var(--border2) 0 3px,transparent 3px 9px);
+}
+body.theme-8bit .win-bar :is([id$="-updated"],.osint-updated) { font-family:var(--f-pix) !important; font-size:12px !important; color:var(--text-dim) !important; margin-left:auto; }
+
+/* disclosures */
+body.theme-8bit details > summary { font-family:var(--f-pix); font-size:14px; color:var(--text); cursor:pointer; list-style:none; }
+body.theme-8bit details > summary::-webkit-details-marker { display:none; }
+body.theme-8bit details > summary::before { content:"▶"; display:inline-block; width:1.4em; color:var(--accent3); font-size:.8em; }
+body.theme-8bit details[open] > summary::before { content:"▼"; }
+body.theme-8bit #experimental-observations > summary { font-size:18px; }
+
+/* badges and chips */
+body.theme-8bit :is(.event-tag,.risk-pill,.hero-region-pill) { border-width:2px !important; font-size:12px !important; }
+
+/* segmented meters (existing bars) */
+body.theme-8bit :is(.wpi-f-bar,.poly-bar,.meter-bar) { border-radius:0 !important; background:var(--sunk) !important;
+  box-shadow:0 -2px var(--border),0 2px var(--border),-2px 0 var(--border),2px 0 var(--border) !important; -webkit-mask-image:none; mask-image:none; }
+body.theme-8bit :is(.wpi-f-fill,.poly-fill,.meter-fill) {
+  -webkit-mask-image:repeating-linear-gradient(90deg,#000 0 7px,transparent 7px 9px);
+          mask-image:repeating-linear-gradient(90deg,#000 0 7px,transparent 7px 9px);
+  box-shadow:none !important;
+}
+
+/* Telegram call to action as a pixel banner */
+body.theme-8bit .tg-cta { border:0 !important; border-radius:0 !important; background:#12203a !important;
+  --edge:#2f6fde; box-shadow:var(--win-edge),var(--win-drop) !important; margin:var(--px) var(--px) 30px !important; }
+body.theme-8bit .tg-cta-go { background:#2f6fde !important; color:#fff !important; border:0 !important; padding:9px 12px !important;
+  box-shadow:inset 0 -3px rgba(0,0,0,.3) !important; }
+
+/* ── hero board (new) ── */
+body.theme-8bit .hb { display:grid; grid-template-columns:1.1fr 1fr; gap:30px; margin-bottom:30px; }
+body.theme-8bit .hb > .card { margin:var(--px) !important; }
+body.theme-8bit .hb-top { display:grid; grid-template-columns:auto 1fr; gap:6px 18px; align-items:center; }
+body.theme-8bit .hb-score { font-size:56px; line-height:1; color:var(--c); text-shadow:4px 4px 0 #000; }
+body.theme-8bit .hb-name { font-family:var(--f-pix); font-size:22px; color:var(--text-primary); display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
+body.theme-8bit .hb-why { grid-column:1/-1; font-size:14.5px; line-height:1.65; color:var(--text); margin-top:10px; }
+body.theme-8bit .hb-why a { color:var(--text); }
+body.theme-8bit .hb-why small { display:block; font-family:var(--f-pix); font-size:12px; color:var(--text-dim); margin-top:4px; }
+body.theme-8bit .hb-note { font-family:var(--f-pix); font-size:12px; color:var(--text-dim); margin-top:12px; }
+body.theme-8bit .hb-rank { display:grid; gap:12px; }
+body.theme-8bit .hb-row { display:grid; grid-template-columns:minmax(84px,auto) 1fr 3.2em auto; gap:12px; align-items:center;
+  font-family:var(--f-pix); font-size:16px; color:var(--text); text-decoration:none; }
+body.theme-8bit .hb-row b { font-family:var(--f-num); font-size:13px; font-weight:400; color:var(--c); text-align:right; }
+body.theme-8bit .hb-row .lv { font-size:12px; color:var(--c); min-width:4.5em; }
+body.theme-8bit .chip { display:inline-block; font-family:var(--f-pix); font-size:12px; line-height:1; padding:5px 7px; color:#0a0d14; background:var(--c,var(--accent)); }
+
+/* segmented HP bar */
+body.theme-8bit .hp { height:16px; background:var(--sunk); position:relative;
+  box-shadow:0 -2px var(--border),0 2px var(--border),-2px 0 var(--border),2px 0 var(--border); margin:2px; }
+body.theme-8bit .hp > i { display:block; height:100%; width:var(--w,0%); max-width:100%;
+  background:repeating-linear-gradient(90deg,var(--c,var(--accent)) 0 8px,transparent 8px 11px); }
+body.theme-8bit .hp.sm { height:9px; }
+body.theme-8bit .hp.sm > i { background:repeating-linear-gradient(90deg,var(--c,var(--accent)) 0 5px,transparent 5px 7px); }
+body.theme-8bit .hp-scale { display:flex; justify-content:space-between; font-family:var(--f-pix); font-size:12px; color:var(--text-dim); margin-top:6px; }
+
+/* ── region cards ── */
+body.theme-8bit #region-board { gap:22px !important; }
+body.theme-8bit .rc { --edge:var(--c); display:flex; flex-direction:column; min-width:0; background:var(--bg2);
+  box-shadow:var(--win-edge),6px 6px 0 2px rgba(0,0,0,.5); margin:var(--px); padding:12px 13px 12px; }
+body.theme-8bit .rc-head { display:flex; align-items:center; gap:.45rem; }
+body.theme-8bit .rc-name { font-family:var(--f-pix); font-size:16px; color:var(--text-primary); min-width:0; white-space:nowrap; }
+body.theme-8bit .rc-score { margin-left:auto; font-size:21px; line-height:1; color:var(--c); text-shadow:3px 3px 0 #000; }
+body.theme-8bit .rc-trend { font-family:var(--f-pix); font-size:12px; }
+body.theme-8bit .rc-sub { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin:9px 0 10px; font-family:var(--f-pix); font-size:12px; color:var(--text-dim); }
+body.theme-8bit .rc .hp { margin:0 2px 12px; }
+body.theme-8bit .rc-f { display:grid; grid-template-columns:4.6em minmax(0,1fr) auto; gap:8px; align-items:center;
+  font-family:var(--f-pix); font-size:12px; color:var(--text-dim); margin-bottom:7px; }
+body.theme-8bit .rc-f > span:last-child { color:var(--text); text-align:right; white-space:nowrap; }
+body.theme-8bit .rc .region-spark { margin-top:8px; display:block; }
+body.theme-8bit .rc .region-spark span { display:block; text-align:right; margin-top:2px; }
+body.theme-8bit .region-spark svg { height:32px; image-rendering:pixelated; }
+body.theme-8bit .region-spark rect.region-spark-ref { fill:rgba(255,255,255,.22); stroke:none; }
+body.theme-8bit .section-title.win-bar::after { content:""; width:72px; height:6px; margin-left:.4rem; opacity:.7;
+  background:repeating-linear-gradient(90deg,var(--border2) 0 3px,transparent 3px 9px); }
+body.theme-8bit .rc .region-spark span { font-family:var(--f-pix); font-size:12px; }
+body.theme-8bit .rc .region-headline,
+body.theme-8bit .rc [class*="headline"] { border-top:2px dashed var(--border); padding-top:10px; margin-top:10px; font-size:13.5px; line-height:1.6; }
+body.theme-8bit .rc-market { margin-top:auto; padding-top:10px; font-family:var(--f-pix); font-size:12px; color:var(--text-dim);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+body.theme-8bit .rc-more { display:none; }
+@media (max-width:640px) {
+  body.theme-8bit .rc-more { display:block; width:100%; margin-top:10px; font-family:var(--f-pix); font-size:12px; color:var(--text);
+    background:var(--raise); border:0; padding:10px; min-height:44px; cursor:pointer;
+    box-shadow:0 -2px var(--border2),0 2px var(--border2),-2px 0 var(--border2),2px 0 var(--border2); }
+  body.theme-8bit .rc:not(.open) .rc-detail { display:none; }
+}
+
+/* ── shared readable text ── */
+body.theme-8bit :is(.news-title,.ti-conclusion,.hl,.headline) { font-family:var(--f-read); }
+
+/* ── responsive ── */
+@media (max-width:900px) {
+  body.theme-8bit .hb { grid-template-columns:1fr; gap:18px; margin-bottom:18px; }
+  body.theme-8bit .logo .logo-sub { display:none; }
+}
+@media (max-width:640px) {
+  body.theme-8bit header { padding:0 12px; }
+  body.theme-8bit .container { padding:18px 12px 48px; }
+  body.theme-8bit :is(.card,.wpi-section,.hero-strip,.site-disclaimer,#experimental-observations) { padding:15px !important; }
+  body.theme-8bit .win-bar { margin:-15px -15px 14px !important; padding:9px 15px !important; }
+  body.theme-8bit .section-title { font-size:17px !important; }
+  body.theme-8bit .win-bar > .section-title::after { display:none; }
+  body.theme-8bit .hb-score { font-size:42px; }
+  body.theme-8bit .logo { font-size:14px !important; }
+}
+@media (prefers-reduced-motion:reduce) {
+  body.theme-8bit .live-dot { animation:none !important; }
+  body.theme-8bit :is(.nav-guides,.nav-tg,.language-switch button):active { transform:none; }
+}

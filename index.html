@@ -1271,7 +1271,7 @@
 
 </style>
 <link rel="stylesheet" href="/i18n.css?v=20260916b">
-<script src="/i18n.js?v=20261030a" defer></script>
+<script src="/i18n.js?v=20261130a" defer></script>
 <script src="/cross-context.js"></script>
 <script src="/three-scenes.js?v=20261029b" defer></script>
 <script src="/kalshi-markets.js?v=20260923a" defer></script>
@@ -1431,9 +1431,190 @@
 </div>
 
 <div class="container">
+  <!-- ══════════ 首屏：現在最需要注意的地區 + 地區排行（renderHeroBoard）══════════ -->
+  <div class="hb" id="hero-board" aria-live="polite">
+    <div class="card"><div class="section-title win-bar">⚔️ 現在最需要注意</div><div id="hb-top"><p class="hb-note">載入地區資料…</p></div></div>
+    <div class="card"><div class="section-title win-bar">📊 地區排行</div><div id="hb-rank" class="hb-rank"></div><p class="hb-note" id="hb-rank-note"></p></div>
+  </div>
+
+  <!-- ══════════ 地區戰爭風險評估看板 ══════════ -->
+  <div class="card" style="border-top:2px solid var(--accent2);margin-bottom:1.5rem">
+    <div class="win-bar" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.3rem">
+      <div class="section-title" style="margin:0">🌐 地區觀測指數</div>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:.66rem;color:var(--text-dim)" id="region-board-updated">依 Polymarket 盤口 + GDELT 新聞強度 + FIRMS 火點 + 軍機活動 即時計算</div>
+    </div>
+    <div id="region-board" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.8rem;margin-top:.8rem;align-items:stretch">
+      <div style="grid-column:1/-1;text-align:center;padding:1.2rem;font-family:'Share Tech Mono',monospace;font-size:.7rem;color:var(--text-dim)">⏳ 計算地區風險中…</div>
+    </div>
+    <div style="margin-top:.7rem;font-family:'Share Tech Mono',monospace;font-size:.62rem;color:var(--text-dim)">
+      分數＝有資料的來源加權（市場 35、新聞 25、領空 15），缺值不補零。來源不齊時是暫定分數，資料有限，不是整體風險或開戰機率；暫定分數不寫入歷史。
+    </div>
+    <!-- 🌍 全球戰爭熱點發光點陣地球（Canvas · 可旋轉/縮放 · FIRMS 火點 × 監測地區風險）-->
+    <div class="warmap-wrap">
+      <div class="warmap-view" id="warmap-view">
+        <canvas class="warmap-canvas" id="warmap-canvas"></canvas>
+        <div class="warmap-ctrls">
+          <button type="button" id="wm-zin" aria-label="放大">＋</button>
+          <button type="button" id="wm-zout" aria-label="縮小">－</button>
+          <button type="button" id="wm-zreset" aria-label="重設視圖">⟲</button>
+        </div>
+        <div class="warmap-hint" id="warmap-hint">🖱️ 拖曳旋轉 · 滾輪縮放　📱 拖曳/雙指</div>
+      </div>
+      <div class="warmap-legend">
+        <span><i class="wm-fire"></i>紅點＝監測區衛星熱異常（可能是野火、工業熱源；未確認戰火）</span>
+        <span><i class="wm-ring"></i>監測地區 · 依風險著色</span>
+        <span id="warmap-count" style="margin-left:auto;color:var(--text-dim)">連接資料中…</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Threat Hero -->
+  <!-- WPI 戰爭壓力指數 -->
+  <style>
+  .wpi-section {
+    background: linear-gradient(135deg,rgba(10,18,30,.97),rgba(5,12,22,.99));
+    border: 1px solid rgba(126,176,224,.2); border-top: 2px solid rgba(126,176,224,.5);
+    padding: 1.2rem 1.5rem 1rem; margin-bottom: 1.5rem; position: relative; overflow: hidden;
+  }
+  .wpi-section::before {
+    content:''; position:absolute; inset:0;
+    background:radial-gradient(ellipse at 50% -20%,rgba(126,176,224,.06) 0%,transparent 70%);
+    pointer-events:none;
+  }
+  .wpi-topbar { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:1.2rem; padding-bottom:.8rem; border-bottom:1px solid rgba(126,176,224,.15); }
+  .wpi-title  { font-family:'Orbitron',monospace; font-size:1rem; font-weight:900; color:var(--accent); letter-spacing:3px; }
+  .wpi-ver    { font-size:.62rem; color:var(--text-dim); letter-spacing:2px; margin-left:.5rem; }
+  .wpi-subtitle { font-family:'Share Tech Mono',monospace; font-size:.68rem; color:var(--text-dim); margin-top:.25rem; letter-spacing:1px; }
+  .wpi-badge  { font-family:'Orbitron',monospace; font-size:.7rem; font-weight:700; padding:.4rem .9rem; border:1px solid; letter-spacing:2px; animation:wpi-blink 2s ease-in-out infinite; }
+  .wpi-badge.low      { color:var(--accent); border-color:var(--accent); background:rgba(126,176,224,.06); }
+  .wpi-badge.medium   { color:var(--accent3); border-color:var(--accent3); background:rgba(227,168,63,.06); }
+  .wpi-badge.high     { color:var(--accent2); border-color:var(--accent2); background:rgba(239,91,87,.08); }
+  .wpi-badge.critical { color:var(--crit); border-color:var(--crit); background:rgba(255,0,255,.08); }
+  @keyframes wpi-blink { 0%,100%{opacity:1} 50%{opacity:.6} }
+
+  .wpi-body { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:1.8rem; align-items:center; }
+  .wpi-factors { display:flex; flex-direction:column; gap:.6rem; }
+  .wpi-factor { background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.07); padding:.5rem .65rem; }
+  .wpi-f-hdr  { display:flex; align-items:center; gap:.4rem; margin-bottom:.3rem; }
+  .wpi-f-icon { font-size:.82rem; }
+  .wpi-f-name { font-family:'Share Tech Mono',monospace; font-size:.66rem; color:var(--text-primary); flex:1; }
+  .wpi-f-name em { color:var(--accent); font-style:normal; font-weight:700; }
+  .wpi-f-wt   { font-family:'Orbitron',monospace; font-size:.5rem; color:var(--text-dim); }
+  .wpi-f-bar-wrap { display:flex; align-items:center; gap:.4rem; margin-bottom:.18rem; }
+  .wpi-f-bar  { flex:1; height:5px; background:rgba(255,255,255,.08); overflow:hidden; }
+  .wpi-f-fill { height:100%; background:linear-gradient(90deg,var(--accent),var(--accent3)); transition:width 1.5s ease; }
+  .wpi-f-val  { font-family:'Orbitron',monospace; font-size:.72rem; font-weight:700; color:var(--accent3); min-width:26px; text-align:right; }
+  .wpi-f-desc { font-family:'Share Tech Mono',monospace; font-size:.6rem; color:var(--text-dim); }
+
+  .wpi-body > * { min-width:0; }
+  .wpi-gauge-wrap { display:flex; flex-direction:column; align-items:center; min-width:0; }
+  .wpi-arc { width:300px; max-width:100%; height:auto; aspect-ratio:300/175; }
+  .wpi-center { text-align:center; margin-top:-.8rem; }
+  .wpi-num { font-family:'Orbitron',monospace; font-size:3rem; font-weight:900; line-height:1; background:linear-gradient(135deg,#fff,var(--accent)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; filter:drop-shadow(0 0 12px rgba(126,176,224,.4)); }
+  .wpi-num-lbl { font-family:'Share Tech Mono',monospace; font-size:.68rem; color:var(--text-dim); margin-top:.1rem; }
+  .wpi-level { font-family:'Orbitron',monospace; font-size:.72rem; font-weight:700; letter-spacing:3px; margin-top:.35rem; color:var(--accent3); }
+  .wpi-scale { display:flex; justify-content:space-between; width:300px; max-width:100%; margin-top:.4rem; font-family:'Share Tech Mono',monospace; font-size:.6rem; text-align:center; line-height:1.3; }
+  .wpi-formula { box-sizing:border-box; width:100%; max-width:320px; white-space:normal; overflow-wrap:anywhere; line-height:1.7; text-align:center; margin-top:.6rem; font-family:'Share Tech Mono',monospace; font-size:.64rem; color:var(--text-dim); background:rgba(0,0,0,.3); padding:.3rem .6rem; border:1px solid rgba(255,255,255,.07); }
+  .wpi-formula em { color:var(--accent); font-style:normal; }
+
+  .wpi-footer { display:flex; gap:.8rem; align-items:center; flex-wrap:wrap; margin-top:1rem; padding-top:.7rem; border-top:1px solid rgba(126,176,224,.1); font-family:'Share Tech Mono',monospace; font-size:.57rem; color:var(--text-dim); }
+  @media(max-width:800px) { .wpi-body{ grid-template-columns:1fr; } .wpi-gauge-wrap{order:-1;} }
+  </style>
+
+  <!-- ══════════ 台海：交叉洞察 + 軍事動態（緊接地區觀測）══════════ -->
+  <div class="card" id="taiwan-insight-card" style="margin-bottom:1.5rem">
+    <div class="section-title win-bar">🇹🇼 台海現在怎麼看</div>
+    <div id="taiwan-insight-body" style="line-height:1.8">等待下一輪資料產生洞察。</div>
+    <details style="margin-top:1rem"><summary>近 7 天觀測時間軸（最近 20 筆）</summary><div id="taiwan-insight-timeline"></div></details>
+  </div>
+
+  <!-- 🎖️ 台海軍事動態 -->
+  <div class="card" id="twnews-card" style="margin-bottom:1.5rem">
+    <div class="win-bar" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.4rem">
+      <div class="section-title" style="margin:0">🎖️ 台海軍事動態</div>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:.62rem;color:var(--text-dim)"><span id="twnews-updated">新聞訊號</span></div>
+    </div>
+    <div style="font-family:'Share Tech Mono',monospace;font-size:.64rem;color:var(--text-dim);margin-bottom:.6rem">
+      共軍擾台・軍演・軍艦穿越台海・國防部戰報 · <strong>新聞訊號、非精確計數</strong>，供趨勢與異常觀察
+    </div>
+    <div id="pla-wrap" class="pla-wrap" style="display:none">
+      <div class="pla-summary"><div class="pla-hd">官方共機日報</div><div id="pla-latest"></div><div class="observation-caption">架次，非不同飛機數</div></div>
+      <div class="pla-chart-panel"><div class="pla-chart-heading">近 30 天已收錄日報</div><div class="fh-chart"><svg id="pla-svg" viewBox="0 0 720 170" preserveAspectRatio="xMidYMid meet"></svg></div><details class="reading-details"><summary>統計時間與圖例</summary><div id="pla-note" class="pla-legend"></div><div class="pla-legend" id="pla-legend"></div></details></div>
+    </div>
+    <div id="twnews-list" class="clamp-list">
+      <div style="padding:1rem;text-align:center;font-family:'Share Tech Mono',monospace;font-size:.7rem;color:var(--text-dim)">⏳ 連接台海新聞流…</div>
+    </div>
+  </div>
+
+  <!-- ══════════ 即時戰情快訊（GDELT 早期預警）══════════ -->
+  <div class="card news-card" id="news-card" style="margin-bottom:1.5rem">
+    <div class="win-bar" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.4rem">
+      <div class="section-title" style="margin:0">📡 最新新聞</div>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:.62rem;color:var(--text-dim);display:flex;gap:.8rem;align-items:center">
+        <span style="color:var(--accent1)">約每 2 小時更新</span>
+        <span id="news-updated">載入中…</span>
+      </div>
+    </div>
+    <details class="reading-details" style="margin-bottom:.5rem"><summary>來源與篩選方式</summary><p>
+      Google News 全球監測 · 篩選白宮／中國／戰爭升級相關頭條，依時間排序；可切換中英文標題，譯文須對照原文 · 供事件追蹤與原文查核，未驗證其預測能力（點擊看原文）
+    </p></details>
+    <div id="news-list" class="clamp-list">
+      <div style="padding:1rem;text-align:center;font-family:'Share Tech Mono',monospace;font-size:.7rem;color:var(--text-dim)">⏳ 連接 GDELT 新聞流…</div>
+    </div>
+  </div>
+
+  <!-- ══════════ ✈️ 空中動態：領空公告（NOTAM）＋ 軍機（ADS-B）══════════ -->
+  <div class="card" id="air-card" style="margin-bottom:1.5rem">
+    <div class="win-bar" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.4rem">
+      <div class="section-title" style="margin:0">✈️ 空中動態</div>
+      <span class="osint-updated" id="avi-updated">ADS-B 公開接收網路</span>
+    </div>
+    <p id="air-summary" class="air-summary">等待資料…</p>
+    <div id="air-regions" class="air-regions"></div>
+    <div class="air-sub">全球可見軍機（ADS-B）</div>
+    <div class="avi-counter">
+      <div class="avi-box"><div class="avi-box-val" id="avi-tankers" style="color:var(--accent)">--</div><div class="avi-box-lbl">加油機</div><div class="avi-tr" id="avi-tankers-tr"></div></div>
+      <div class="avi-box"><div class="avi-box-val" id="avi-awacs"   style="color:var(--accent3)">--</div><div class="avi-box-lbl">預警機</div><div class="avi-tr" id="avi-awacs-tr"></div></div>
+      <div class="avi-box"><div class="avi-box-val" id="avi-c4isr"   style="color:#4cc38a">--</div><div class="avi-box-lbl">偵察機</div><div class="avi-tr" id="avi-c4isr-tr"></div></div>
+      <div class="avi-box"><div class="avi-box-val" id="avi-uav"     style="color:var(--accent)">--</div><div class="avi-box-lbl">偵察無人機</div><div class="avi-tr" id="avi-uav-tr"></div></div>
+    </div>
+    <div style="margin-bottom:.8rem;padding:.5rem .6rem;background:rgba(126,176,224,.06);border:1px solid rgba(126,176,224,.2);font-family:'Share Tech Mono',monospace;font-size:.68rem;color:var(--text-dim)">
+      關注機型佔目前可見軍機 <strong style="color:var(--accent2);font-size:.82rem" id="avi-anomaly">--%</strong> &nbsp;·&nbsp; 目前可見：<span id="avi-baseline">--</span> 架
+    </div>
+    <details class="reading-details"><summary>可見關注機型清單</summary>
+    <div class="avi-list" id="avi-list">
+      <div style="text-align:center;padding:1.2rem;font-family:'Share Tech Mono',monospace;font-size:.68rem;color:var(--text-dim)">⏳ 載入即時 ADS-B 軍機資料…</div>
+    </div>
+    <div style="display:flex;gap:.8rem;flex-wrap:wrap;margin-top:.8rem;padding-top:.6rem;border-top:1px solid var(--border);font-family:'Share Tech Mono',monospace;font-size:.62rem;color:var(--text-dim)">
+      <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:3px"></i>加油機</span>
+      <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent3);margin-right:3px"></i>預警機</span>
+      <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#a374ff;margin-right:3px"></i>無人機</span>
+      <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#4cc38a;margin-right:3px"></i>偵察機</span>
+      <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#6b7a8c;margin-right:3px"></i>運輸機</span>
+    </div>
+    <div style="margin-top:.5rem;text-align:right">
+      <a href="https://globe.adsbexchange.com" target="_blank" rel="noopener" style="font-family:'Share Tech Mono',monospace;font-size:.62rem;color:var(--accent)">ADSB.Exchange ↗</a>
+    </div>
+    </details>
+    <details class="reading-details"><summary>這區怎麼看？</summary>
+      <p>危險公告：各區飛航情報區（FIR）目前有效的危險、限制、禁航類 NOTAM。平常＝過去 7 天完整查詢的平均。比平常多一半以上且至少多 3 筆才標「明顯偏多」。</p>
+      <p>軍機：ADS-B 只看得到有開啟應答器的飛機，看不到不代表沒有；軍機數只供參考，不計入地區分數。</p>
+      <p>公告與軍機都只是航空運作背景，不能單獨證實軍事行動。</p>
+    </details>
+  </div>
+
+
+  <!-- ══════════ 置頂：免費訂閱 Telegram CTA ══════════ -->
+  <a href="https://t.me/warhubss" target="_blank" rel="noopener" class="tg-cta tg-cta-top">
+    <span class="tg-cta-ic">✈️</span>
+    <span class="tg-cta-txt"><b>免費訂閱 Telegram 即時戰情通知</b><small>資料更新摘要・監測區熱異常觀測，推送到你手機（免費）</small></span>
+    <span class="tg-cta-go">加入頻道 →</span>
+  </a>
+
   <div class="card pizza-bar-card" id="pizza-card" style="margin-bottom:1.5rem">
     <div class="pbi-header">
-      <div class="pbi-title-row">
+      <div class="pbi-title-row win-bar">
         <div>
           <div class="section-title" style="margin:0 0 .2rem"><svg class="px-ic"><use href="#ic-pizza"/></svg> 五角大廈披薩指數</div>
           <div class="pz-sub">五角大廈周邊 6 家披薩店的 Google 熱門時段人流 · 現在的人潮和平常比</div>
@@ -1480,6 +1661,7 @@
     </div>
     </details>
   </div><!-- /.pizza-bar-card -->
+
   <details id="experimental-observations" style="margin:1.5rem 0;border:1px solid var(--border);padding:1rem">
     <summary style="cursor:pointer;color:var(--text)">WPI 實驗指數（人工權重，未回測）</summary>
     <p style="color:var(--text-dim);line-height:1.8">以下模型未經預測能力回測，不用來觸發戰情警報。保留原有公式、數值及歷史供研究；人流不等於訂單，也不能證實軍方加班或行動。</p>
@@ -1586,121 +1768,17 @@
 
   </details>
 
-  <!-- ══════════ 置頂：免費訂閱 Telegram CTA ══════════ -->
-  <a href="https://t.me/warhubss" target="_blank" rel="noopener" class="tg-cta tg-cta-top">
-    <span class="tg-cta-ic">✈️</span>
-    <span class="tg-cta-txt"><b>免費訂閱 Telegram 即時戰情通知</b><small>資料更新摘要・監測區熱異常觀測，推送到你手機（免費）</small></span>
-    <span class="tg-cta-go">加入頻道 →</span>
-  </a>
-
-  <!-- ══════════ 地區戰爭風險評估看板 ══════════ -->
-  <div class="card" style="border-top:2px solid var(--accent2);margin-bottom:1.5rem">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.3rem">
-      <div class="section-title" style="margin:0">🌐 地區觀測指數</div>
-      <div style="font-family:'Share Tech Mono',monospace;font-size:.66rem;color:var(--text-dim)" id="region-board-updated">依 Polymarket 盤口 + GDELT 新聞強度 + FIRMS 火點 + 軍機活動 即時計算</div>
+  <!-- ══════════ 🛡️ 台灣民眾準備指南（導向避難指南）══════════ -->
+  <div class="card" id="prep-guides-card" style="margin-bottom:1.5rem">
+    <div class="section-title win-bar">🛡️ 台灣民眾準備指南</div>
+    <p class="prep-lead">看完台海動態，先把家裡準備好。以下是最常用的四篇：</p>
+    <div class="prep-grid">
+      <a class="prep-item" href="guides/air-raid.html"><span class="prep-ic">🚨</span><span><b>空襲警報響起怎麼辦</b><small>警報種類、黃金幾分鐘與避難動作</small></span></a>
+      <a class="prep-item" href="guides/emergency-bag.html"><span class="prep-ic">🎒</span><span><b>緊急避難包清單</b><small>72 小時該裝什麼、放哪裡</small></span></a>
+      <a class="prep-item" href="guides/home-stockpile.html"><span class="prep-ic">🥫</span><span><b>居家儲備兩週</b><small>水、糧、藥、能源要存多少</small></span></a>
+      <a class="prep-item" href="guides/comms-blackout.html"><span class="prep-ic">📻</span><span><b>斷網斷訊怎麼辦</b><small>如何取得資訊與聯絡家人</small></span></a>
     </div>
-    <div id="region-board" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.8rem;margin-top:.8rem;align-items:stretch">
-      <div style="grid-column:1/-1;text-align:center;padding:1.2rem;font-family:'Share Tech Mono',monospace;font-size:.7rem;color:var(--text-dim)">⏳ 計算地區風險中…</div>
-    </div>
-    <div style="margin-top:.7rem;font-family:'Share Tech Mono',monospace;font-size:.62rem;color:var(--text-dim)">
-      分數＝有資料的來源加權（市場 35、新聞 25、領空 15），缺值不補零。來源不齊時是暫定分數，資料有限，不是整體風險或開戰機率；暫定分數不寫入歷史。
-    </div>
-    <!-- 🌍 全球戰爭熱點發光點陣地球（Canvas · 可旋轉/縮放 · FIRMS 火點 × 監測地區風險）-->
-    <div class="warmap-wrap">
-      <div class="warmap-view" id="warmap-view">
-        <canvas class="warmap-canvas" id="warmap-canvas"></canvas>
-        <div class="warmap-ctrls">
-          <button type="button" id="wm-zin" aria-label="放大">＋</button>
-          <button type="button" id="wm-zout" aria-label="縮小">－</button>
-          <button type="button" id="wm-zreset" aria-label="重設視圖">⟲</button>
-        </div>
-        <div class="warmap-hint" id="warmap-hint">🖱️ 拖曳旋轉 · 滾輪縮放　📱 拖曳/雙指</div>
-      </div>
-      <div class="warmap-legend">
-        <span><i class="wm-fire"></i>紅點＝監測區衛星熱異常（可能是野火、工業熱源；未確認戰火）</span>
-        <span><i class="wm-ring"></i>監測地區 · 依風險著色</span>
-        <span id="warmap-count" style="margin-left:auto;color:var(--text-dim)">連接資料中…</span>
-      </div>
-    </div>
-
-  </div>
-
-  <!-- Threat Hero -->
-  <!-- WPI 戰爭壓力指數 -->
-  <style>
-  .wpi-section {
-    background: linear-gradient(135deg,rgba(10,18,30,.97),rgba(5,12,22,.99));
-    border: 1px solid rgba(126,176,224,.2); border-top: 2px solid rgba(126,176,224,.5);
-    padding: 1.2rem 1.5rem 1rem; margin-bottom: 1.5rem; position: relative; overflow: hidden;
-  }
-  .wpi-section::before {
-    content:''; position:absolute; inset:0;
-    background:radial-gradient(ellipse at 50% -20%,rgba(126,176,224,.06) 0%,transparent 70%);
-    pointer-events:none;
-  }
-  .wpi-topbar { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:1.2rem; padding-bottom:.8rem; border-bottom:1px solid rgba(126,176,224,.15); }
-  .wpi-title  { font-family:'Orbitron',monospace; font-size:1rem; font-weight:900; color:var(--accent); letter-spacing:3px; }
-  .wpi-ver    { font-size:.62rem; color:var(--text-dim); letter-spacing:2px; margin-left:.5rem; }
-  .wpi-subtitle { font-family:'Share Tech Mono',monospace; font-size:.68rem; color:var(--text-dim); margin-top:.25rem; letter-spacing:1px; }
-  .wpi-badge  { font-family:'Orbitron',monospace; font-size:.7rem; font-weight:700; padding:.4rem .9rem; border:1px solid; letter-spacing:2px; animation:wpi-blink 2s ease-in-out infinite; }
-  .wpi-badge.low      { color:var(--accent); border-color:var(--accent); background:rgba(126,176,224,.06); }
-  .wpi-badge.medium   { color:var(--accent3); border-color:var(--accent3); background:rgba(227,168,63,.06); }
-  .wpi-badge.high     { color:var(--accent2); border-color:var(--accent2); background:rgba(239,91,87,.08); }
-  .wpi-badge.critical { color:var(--crit); border-color:var(--crit); background:rgba(255,0,255,.08); }
-  @keyframes wpi-blink { 0%,100%{opacity:1} 50%{opacity:.6} }
-
-  .wpi-body { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:1.8rem; align-items:center; }
-  .wpi-factors { display:flex; flex-direction:column; gap:.6rem; }
-  .wpi-factor { background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.07); padding:.5rem .65rem; }
-  .wpi-f-hdr  { display:flex; align-items:center; gap:.4rem; margin-bottom:.3rem; }
-  .wpi-f-icon { font-size:.82rem; }
-  .wpi-f-name { font-family:'Share Tech Mono',monospace; font-size:.66rem; color:var(--text-primary); flex:1; }
-  .wpi-f-name em { color:var(--accent); font-style:normal; font-weight:700; }
-  .wpi-f-wt   { font-family:'Orbitron',monospace; font-size:.5rem; color:var(--text-dim); }
-  .wpi-f-bar-wrap { display:flex; align-items:center; gap:.4rem; margin-bottom:.18rem; }
-  .wpi-f-bar  { flex:1; height:5px; background:rgba(255,255,255,.08); overflow:hidden; }
-  .wpi-f-fill { height:100%; background:linear-gradient(90deg,var(--accent),var(--accent3)); transition:width 1.5s ease; }
-  .wpi-f-val  { font-family:'Orbitron',monospace; font-size:.72rem; font-weight:700; color:var(--accent3); min-width:26px; text-align:right; }
-  .wpi-f-desc { font-family:'Share Tech Mono',monospace; font-size:.6rem; color:var(--text-dim); }
-
-  .wpi-body > * { min-width:0; }
-  .wpi-gauge-wrap { display:flex; flex-direction:column; align-items:center; min-width:0; }
-  .wpi-arc { width:300px; max-width:100%; height:auto; aspect-ratio:300/175; }
-  .wpi-center { text-align:center; margin-top:-.8rem; }
-  .wpi-num { font-family:'Orbitron',monospace; font-size:3rem; font-weight:900; line-height:1; background:linear-gradient(135deg,#fff,var(--accent)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; filter:drop-shadow(0 0 12px rgba(126,176,224,.4)); }
-  .wpi-num-lbl { font-family:'Share Tech Mono',monospace; font-size:.68rem; color:var(--text-dim); margin-top:.1rem; }
-  .wpi-level { font-family:'Orbitron',monospace; font-size:.72rem; font-weight:700; letter-spacing:3px; margin-top:.35rem; color:var(--accent3); }
-  .wpi-scale { display:flex; justify-content:space-between; width:300px; max-width:100%; margin-top:.4rem; font-family:'Share Tech Mono',monospace; font-size:.6rem; text-align:center; line-height:1.3; }
-  .wpi-formula { box-sizing:border-box; width:100%; max-width:320px; white-space:normal; overflow-wrap:anywhere; line-height:1.7; text-align:center; margin-top:.6rem; font-family:'Share Tech Mono',monospace; font-size:.64rem; color:var(--text-dim); background:rgba(0,0,0,.3); padding:.3rem .6rem; border:1px solid rgba(255,255,255,.07); }
-  .wpi-formula em { color:var(--accent); font-style:normal; }
-
-  .wpi-footer { display:flex; gap:.8rem; align-items:center; flex-wrap:wrap; margin-top:1rem; padding-top:.7rem; border-top:1px solid rgba(126,176,224,.1); font-family:'Share Tech Mono',monospace; font-size:.57rem; color:var(--text-dim); }
-  @media(max-width:800px) { .wpi-body{ grid-template-columns:1fr; } .wpi-gauge-wrap{order:-1;} }
-  </style>
-
-  <!-- ══════════ 台海：交叉洞察 + 軍事動態（緊接地區觀測）══════════ -->
-  <div class="card" id="taiwan-insight-card" style="margin-bottom:1.5rem">
-    <div class="section-title">🇹🇼 台海現在怎麼看</div>
-    <div id="taiwan-insight-body" style="line-height:1.8">等待下一輪資料產生洞察。</div>
-    <details style="margin-top:1rem"><summary>近 7 天觀測時間軸（最近 20 筆）</summary><div id="taiwan-insight-timeline"></div></details>
-  </div>
-
-  <!-- 🎖️ 台海軍事動態 -->
-  <div class="card" id="twnews-card" style="margin-bottom:1.5rem">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.4rem">
-      <div class="section-title" style="margin:0">🎖️ 台海軍事動態</div>
-      <div style="font-family:'Share Tech Mono',monospace;font-size:.62rem;color:var(--text-dim)"><span id="twnews-updated">新聞訊號</span></div>
-    </div>
-    <div style="font-family:'Share Tech Mono',monospace;font-size:.64rem;color:var(--text-dim);margin-bottom:.6rem">
-      共軍擾台・軍演・軍艦穿越台海・國防部戰報 · <strong>新聞訊號、非精確計數</strong>，供趨勢與異常觀察
-    </div>
-    <div id="pla-wrap" class="pla-wrap" style="display:none">
-      <div class="pla-summary"><div class="pla-hd">官方共機日報</div><div id="pla-latest"></div><div class="observation-caption">架次，非不同飛機數</div></div>
-      <div class="pla-chart-panel"><div class="pla-chart-heading">近 30 天已收錄日報</div><div class="fh-chart"><svg id="pla-svg" viewBox="0 0 720 170" preserveAspectRatio="xMidYMid meet"></svg></div><details class="reading-details"><summary>統計時間與圖例</summary><div id="pla-note" class="pla-legend"></div><div class="pla-legend" id="pla-legend"></div></details></div>
-    </div>
-    <div id="twnews-list" class="clamp-list">
-      <div style="padding:1rem;text-align:center;font-family:'Share Tech Mono',monospace;font-size:.7rem;color:var(--text-dim)">⏳ 連接台海新聞流…</div>
-    </div>
+    <a class="prep-all" href="guides/">看全部避難指南 →</a>
   </div>
 
   <!-- ══════════ 🇨🇳 中國戰備動向監測（整合區塊）══════════ -->
@@ -1711,7 +1789,7 @@
 
   <!-- ══════════ 🌾 中國糧食進口監測（結構性背景指標）══════════ -->
   <div class="card food-card" id="food-card" style="margin-bottom:1.5rem">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.4rem">
+    <div class="win-bar" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.4rem">
       <div class="section-title" style="margin:0">🌾 中國糧食進口監測</div>
       <div style="font-family:'Share Tech Mono',monospace;font-size:.62rem;color:var(--text-dim)"><span id="food-updated">結構性背景指標</span></div>
     </div>
@@ -1751,7 +1829,7 @@
 
   <!-- ⚙️ 戰略物資進口監測 -->
   <div class="card" id="strat-card" style="margin-bottom:1.5rem">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.4rem">
+    <div class="win-bar" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.4rem">
       <div class="section-title" style="margin:0">⚙️ 戰略物資進口監測</div>
       <div style="font-family:'Share Tech Mono',monospace;font-size:.62rem;color:var(--text-dim)"><span id="strat-updated">軍工原料</span></div>
     </div>
@@ -1774,76 +1852,6 @@
   </div>
 
 
-  <!-- ══════════ 🛡️ 台灣民眾準備指南（導向避難指南）══════════ -->
-  <div class="card" id="prep-guides-card" style="margin-bottom:1.5rem">
-    <div class="section-title">🛡️ 台灣民眾準備指南</div>
-    <p class="prep-lead">看完台海動態，先把家裡準備好。以下是最常用的四篇：</p>
-    <div class="prep-grid">
-      <a class="prep-item" href="guides/air-raid.html"><span class="prep-ic">🚨</span><span><b>空襲警報響起怎麼辦</b><small>警報種類、黃金幾分鐘與避難動作</small></span></a>
-      <a class="prep-item" href="guides/emergency-bag.html"><span class="prep-ic">🎒</span><span><b>緊急避難包清單</b><small>72 小時該裝什麼、放哪裡</small></span></a>
-      <a class="prep-item" href="guides/home-stockpile.html"><span class="prep-ic">🥫</span><span><b>居家儲備兩週</b><small>水、糧、藥、能源要存多少</small></span></a>
-      <a class="prep-item" href="guides/comms-blackout.html"><span class="prep-ic">📻</span><span><b>斷網斷訊怎麼辦</b><small>如何取得資訊與聯絡家人</small></span></a>
-    </div>
-    <a class="prep-all" href="guides/">看全部避難指南 →</a>
-  </div>
-
-  <!-- ══════════ ✈️ 空中動態：領空公告（NOTAM）＋ 軍機（ADS-B）══════════ -->
-  <div class="card" id="air-card" style="margin-bottom:1.5rem">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.4rem">
-      <div class="section-title" style="margin:0">✈️ 空中動態</div>
-      <span class="osint-updated" id="avi-updated">ADS-B 公開接收網路</span>
-    </div>
-    <p id="air-summary" class="air-summary">等待資料…</p>
-    <div id="air-regions" class="air-regions"></div>
-    <div class="air-sub">全球可見軍機（ADS-B）</div>
-    <div class="avi-counter">
-      <div class="avi-box"><div class="avi-box-val" id="avi-tankers" style="color:var(--accent)">--</div><div class="avi-box-lbl">加油機</div><div class="avi-tr" id="avi-tankers-tr"></div></div>
-      <div class="avi-box"><div class="avi-box-val" id="avi-awacs"   style="color:var(--accent3)">--</div><div class="avi-box-lbl">預警機</div><div class="avi-tr" id="avi-awacs-tr"></div></div>
-      <div class="avi-box"><div class="avi-box-val" id="avi-c4isr"   style="color:#4cc38a">--</div><div class="avi-box-lbl">偵察機</div><div class="avi-tr" id="avi-c4isr-tr"></div></div>
-      <div class="avi-box"><div class="avi-box-val" id="avi-uav"     style="color:var(--accent)">--</div><div class="avi-box-lbl">偵察無人機</div><div class="avi-tr" id="avi-uav-tr"></div></div>
-    </div>
-    <div style="margin-bottom:.8rem;padding:.5rem .6rem;background:rgba(126,176,224,.06);border:1px solid rgba(126,176,224,.2);font-family:'Share Tech Mono',monospace;font-size:.68rem;color:var(--text-dim)">
-      關注機型佔目前可見軍機 <strong style="color:var(--accent2);font-size:.82rem" id="avi-anomaly">--%</strong> &nbsp;·&nbsp; 目前可見：<span id="avi-baseline">--</span> 架
-    </div>
-    <details class="reading-details"><summary>可見關注機型清單</summary>
-    <div class="avi-list" id="avi-list">
-      <div style="text-align:center;padding:1.2rem;font-family:'Share Tech Mono',monospace;font-size:.68rem;color:var(--text-dim)">⏳ 載入即時 ADS-B 軍機資料…</div>
-    </div>
-    <div style="display:flex;gap:.8rem;flex-wrap:wrap;margin-top:.8rem;padding-top:.6rem;border-top:1px solid var(--border);font-family:'Share Tech Mono',monospace;font-size:.62rem;color:var(--text-dim)">
-      <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:3px"></i>加油機</span>
-      <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent3);margin-right:3px"></i>預警機</span>
-      <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#a374ff;margin-right:3px"></i>無人機</span>
-      <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#4cc38a;margin-right:3px"></i>偵察機</span>
-      <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#6b7a8c;margin-right:3px"></i>運輸機</span>
-    </div>
-    <div style="margin-top:.5rem;text-align:right">
-      <a href="https://globe.adsbexchange.com" target="_blank" rel="noopener" style="font-family:'Share Tech Mono',monospace;font-size:.62rem;color:var(--accent)">ADSB.Exchange ↗</a>
-    </div>
-    </details>
-    <details class="reading-details"><summary>這區怎麼看？</summary>
-      <p>危險公告：各區飛航情報區（FIR）目前有效的危險、限制、禁航類 NOTAM。平常＝過去 7 天完整查詢的平均。比平常多一半以上且至少多 3 筆才標「明顯偏多」。</p>
-      <p>軍機：ADS-B 只看得到有開啟應答器的飛機，看不到不代表沒有；軍機數只供參考，不計入地區分數。</p>
-      <p>公告與軍機都只是航空運作背景，不能單獨證實軍事行動。</p>
-    </details>
-  </div>
-
-  <!-- ══════════ 即時戰情快訊（GDELT 早期預警）══════════ -->
-  <div class="card news-card" id="news-card" style="margin-bottom:1.5rem">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.4rem">
-      <div class="section-title" style="margin:0">📡 最新新聞</div>
-      <div style="font-family:'Share Tech Mono',monospace;font-size:.62rem;color:var(--text-dim);display:flex;gap:.8rem;align-items:center">
-        <span style="color:var(--accent1)">約每 2 小時更新</span>
-        <span id="news-updated">載入中…</span>
-      </div>
-    </div>
-    <details class="reading-details" style="margin-bottom:.5rem"><summary>來源與篩選方式</summary><p>
-      Google News 全球監測 · 篩選白宮／中國／戰爭升級相關頭條，依時間排序；可切換中英文標題，譯文須對照原文 · 供事件追蹤與原文查核，未驗證其預測能力（點擊看原文）
-    </p></details>
-    <div id="news-list" class="clamp-list">
-      <div style="padding:1rem;text-align:center;font-family:'Share Tech Mono',monospace;font-size:.7rem;color:var(--text-dim)">⏳ 連接 GDELT 新聞流…</div>
-    </div>
-  </div>
-
   <!-- ══════════ 市場與背景指標（以下為長期／間接訊號，預設收合）══════════ -->
   <div class="bg-section-head" id="background-indicators">
     <h2>📚 市場與背景指標</h2>
@@ -1851,7 +1859,7 @@
   </div>
   <!-- ══════════ POLYMARKET 獨立卡片 ══════════ -->
   <div id="poly-card" class="card poly-card" style="margin-bottom:1.5rem">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.6rem;flex-wrap:wrap;gap:.5rem">
+    <div class="win-bar" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.6rem;flex-wrap:wrap;gap:.5rem">
       <div class="section-title" style="margin:0">📊 Polymarket / Kalshi</div>
       <div style="font-family:'Share Tech Mono',monospace;font-size:.66rem;color:var(--text-dim);display:flex;gap:.8rem;align-items:center">
         <span style="color:var(--accent1)">約每 2 小時更新</span>
@@ -2042,7 +2050,7 @@
 
   <!-- 🔥 B. 衝突熱點 FIRMS -->
   <div class="card" style="border-top:2px solid var(--accent2)">
-    <div class="osint-adv-hdr">
+    <div class="osint-adv-hdr win-bar">
       <span>🔥 &nbsp;衝突熱點 (FIRMS)</span>
       <span class="osint-updated" id="firms-updated">NASA FIRMS</span>
     </div>
@@ -2066,7 +2074,7 @@
 
   <!-- 💰 C. 經濟避險指標 -->
   <div class="card" style="border-top:2px solid var(--accent)">
-    <div class="osint-adv-hdr">
+    <div class="osint-adv-hdr win-bar">
       <span>💰 &nbsp;經濟避險指標 (FIN)</span>
       <span class="osint-updated" id="fin-updated">Yahoo Finance</span>
     </div>
@@ -2114,7 +2122,7 @@
 
   <!-- ☢️ D. 核威脅 / 末日時鐘 -->
     <div class="card nuclear-card">
-      <div class="section-title">末日時鐘 &amp; 核威脅</div>
+      <div class="section-title win-bar">末日時鐘 &amp; 核威脅</div>
 
       <div class="doomsday-display">
         <div class="clock-face">23:58:35</div>
@@ -2150,7 +2158,7 @@
 
   <!-- 📉 避險群聚熱度 & 經濟指標長期趨勢（讀 data/metrics_daily.json）-->
   <section class="card" id="md-wrap" style="margin:1.5rem 0;display:none">
-    <div class="section-title">📉 避險群聚熱度 & 經濟指標長期趨勢</div>
+    <div class="section-title win-bar">📉 避險群聚熱度 & 經濟指標長期趨勢</div>
     <div style="font-family:'Share Tech Mono',monospace;font-size:.64rem;color:var(--text-dim);margin:.2rem 0 .8rem">
       每日封存於 GitHub（金／油／VIX／美債殖利率／信用利差…）· 交叉比對「同時偏離常態」的避險訊號 · <span style="color:var(--accent)">資料逐日累積，越久曲線越完整</span>
     </div>
@@ -2968,13 +2976,19 @@ function regionSpark(key, color, noMarket) {
       && p.v >= 0 && p.v <= 100 && !(noMarket && p.t < NO_MARKET_RESCALED_AT))
     .sort((a, b) => a.t - b.t);
   if (pts.length < 2) return '';
-  const W = 200, H = 30, x = t => ((t - start) / (end - start) * W).toFixed(1), y = v => (H - 2 - v / 100 * (H - 4)).toFixed(1);
-  const vals = pts.map(p => p.v), last = pts[pts.length - 1];
-  const line = pts.map(p => x(p.t) + ',' + y(p.v)).join(' ');
-  return `<div class="region-spark"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="7 天走勢">
-    <line x1="0" x2="${W}" y1="${y(45)}" y2="${y(45)}" class="region-spark-ref"/>
-    <polyline points="${line}" fill="none" stroke="${color}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
-    <circle cx="${x(last.t)}" cy="${y(last.v)}" r="2.2" fill="${color}"/></svg>
+  // Pixel step chart: 70 columns x 15 rows; each column holds the latest score at or before its time.
+  const C = 70, R = 15, vals = pts.map(p => p.v), row = v => Math.round((1 - v / 100) * (R - 1));
+  let j = 0, cells = '';
+  for (let i = 0; i < C; i++) {
+    const t = start + (i + 1) / C * (end - start);
+    while (j + 1 < pts.length && pts[j + 1].t <= t) j++;
+    if (pts[0].t > t) continue;
+    const y = row(pts[j].v);
+    cells += `<rect x="${i}" y="${y + 1}" width="1" height="${R - y - 1}" style="fill:${color};opacity:.16"/><rect x="${i}" y="${y}" width="1" height="1" style="fill:${color}"/>`;
+  }
+  const ref = row(45);
+  return `<div class="region-spark"><svg viewBox="0 0 ${C} ${R}" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="7 天走勢">
+    ${Array.from({ length: Math.ceil(C / 4) }, (_, k) => `<rect x="${k * 4}" y="${ref}" width="2" height="1" class="region-spark-ref"/>`).join('')}${cells}</svg>
     <span>7 天 · 低 ${Math.round(Math.min(...vals))} · 高 ${Math.round(Math.max(...vals))}</span></div>`;
 }
 
@@ -2982,6 +2996,36 @@ function regionSpark(key, color, noMarket) {
 function regionShownNote(r, observation) {
   if (observation.provisional || r.display?.method !== 'median3' || !Number.isFinite(r.score_raw)) return '';
   return Math.round(r.score_raw) === Math.round(r.score) ? ' · 近 3 次中位數' : ` · 近 3 次中位數（本次 ${Math.round(r.score_raw)}）`;
+}
+
+// 首屏：分數最高的地區（說明為什麼）＋ 五區排行。只讀 renderRegions 拿到的資料，不改分數。
+function renderHeroBoard(regions) {
+  const top = document.getElementById('hb-top'), rank = document.getElementById('hb-rank'), note = document.getElementById('hb-rank-note');
+  if (!top || !rank) return;
+  const rows = (regions || []).map(r => ({ r, o: regionalObservation(r) }))
+    .filter(x => x.o.score != null && !x.o.provisional)
+    .sort((a, b) => b.o.score - a.o.score);
+  if (!rows.length) {
+    top.innerHTML = '<p class="hb-note">地區資料不足或已過期，暫不排名。</p>';
+    rank.innerHTML = ''; if (note) note.textContent = '';
+    return;
+  }
+  const style = r => REGION_LEVEL_STYLE[r.level] || REGION_LEVEL_STYLE.INSUFFICIENT_DATA;
+  const { r: first, o } = rows[0], st = style(first), score = Math.round(o.score);
+  top.innerHTML = `<div class="hb-top" style="--c:${st.color}">
+      <div class="hb-score">${score}</div>
+      <div><div class="hb-name">${first.flag} ${escapeHtml(first.name)} <span class="chip">${st.zh}</span></div>
+        <div class="hp-scale" style="margin-top:8px"><span>${trendArrow(first.score, first.key) || '&nbsp;'}</span><span>${regionShownNote(first, o).replace(/^ · /, '')}</span></div></div>
+      <div style="grid-column:1/-1;margin-top:12px"><div class="hp"><i style="--w:${score}%"></i></div>
+        <div class="hp-scale"><span>0</span><span>25</span><span>45</span><span>65</span><span>100</span></div></div>
+      <div class="hb-why">${regionHeadline(first) || '<span class="hb-note">目前沒有可對應的主要新聞。</span>'}</div>
+    </div>`;
+  rank.innerHTML = rows.map(({ r, o }) => {
+    const s = style(r), v = Math.round(o.score);
+    return `<a class="hb-row" href="#region-board" style="--c:${s.color}"><span>${r.flag} ${escapeHtml(r.name)}</span><div class="hp sm"><i style="--w:${v}%"></i></div><b>${v}</b><span class="lv">${s.zh}</span></a>`;
+  }).join('');
+  const missing = (regions || []).length - rows.length;
+  if (note) note.textContent = '分數 0–100，是公開訊號的人工加權觀察值，不是開戰機率' + (missing > 0 ? `；另有 ${missing} 區資料不足，未列入排名` : '') + '。';
 }
 
 function renderRegions(regions) {
@@ -2999,33 +3043,32 @@ function renderRegions(regions) {
       const factorRow = (label, val, extra) => {
         const has = val != null;
         const right = has ? (extra ?? Math.round(val)) : (extra ?? '--');
-        return `<div style="display:grid;grid-template-columns:68px minmax(0,1fr) auto;align-items:center;gap:.5rem;font-size:.74rem">
-          <span style="color:var(--text)">${label}</span>
-          <div style="height:5px;min-width:0;background:rgba(255,255,255,.08)"><div style="width:${has ? Math.min(100,val) : 0}%;height:100%;background:${st.color};opacity:.8"></div></div>
-          <span style="text-align:right;color:var(--text);white-space:nowrap">${right}</span>
-        </div>`;
+        return `<div class="rc-f"><span>${label}</span><div class="hp sm"><i style="--w:${has ? Math.min(100,val) : 0}%"></i></div><span>${right}</span></div>`;
       };
-      return `<div style="display:flex;flex-direction:column;min-width:0;overflow:hidden;background:var(--bg3);border:1px solid var(--border);border-left:3px solid ${st.color};padding:.9rem 1rem">
-        <div style="display:flex;align-items:baseline;gap:.5rem;margin-bottom:.4rem">
-          <span style="font-size:1rem">${r.flag} ${escapeHtml(r.name)}</span>
-          <span style="margin-left:auto;font-family:'Orbitron',monospace;font-size:1.5rem;font-weight:900;color:${st.color}">${(observation.score == null ? '--' : Math.round(observation.score))}</span>
-          <span style="font-family:'Share Tech Mono',monospace;font-size:.72rem">${trend}</span>
+      const shown = observation.score == null ? null : Math.round(observation.score);
+      return `<article class="rc" style="--c:${st.color}" data-region="${escapeHtml(r.key)}">
+        <div class="rc-head">
+          <span class="rc-name">${r.flag} ${escapeHtml(r.name)}</span>
+          <span class="rc-score">${shown == null ? '--' : shown}</span>
         </div>
-        <div style="font-family:'Orbitron',monospace;font-size:.8rem;letter-spacing:normal;color:${st.color};margin-bottom:.6rem">${observation.score == null ? '尚無有效計分資料' : observation.provisional ? (observation.count === 1 ? '單一來源觀測' : '暫定觀測') : '多來源觀測'} · ${observation.count}/${r.factors?.no_market ? 2 : 3} 來源${r.factors?.no_market ? ' · 無市場題目' : ''}${regionShownNote(r, observation)}</div>
+        <div class="rc-sub">${trend ? `<span class="rc-trend">${trend}</span>` : ''}${observation.score == null ? '' : `<span class="chip">${observation.provisional ? (observation.count === 1 ? '單一來源觀測' : '暫定觀測') : st.zh}</span>`}<span>${observation.score == null ? '尚無有效計分資料' : observation.provisional ? '' : '多來源觀測'}${observation.score == null ? '' : `${observation.provisional ? '' : ' · '}${observation.count}/${r.factors?.no_market ? 2 : 3} 來源`}${r.factors?.no_market ? ' · 無市場題目' : ''}${regionShownNote(r, observation)}</span></div>
+        <div class="hp" role="img" aria-label="${shown == null ? '無分數' : shown + ' / 100'}"><i style="--w:${shown ?? 0}%"></i></div>
         <div class="kalshi-region-reference" data-kalshi-region="${escapeHtml(r.key)}"></div>
-        <div style="display:flex;flex-direction:column;gap:.34rem;font-family:'Share Tech Mono',monospace">
+        <div class="rc-detail">
           ${factorRow('市場盤口', f.poly)}
           ${factorRow(f.gdelt_source === 'events' ? '新聞事件' : '新聞強度', f.gdelt, gdeltDelta)}
           ${factorRow('領空', f.notam, f.notam_closure ? '⛔ 關閉' : f.notam_danger == null ? null
             : f.notam == null ? `${f.notam_danger} 筆·累積中` : `${f.notam_danger}／平常 ${f.notam_baseline ?? '--'}`)}
+          ${regionSpark(r.key, st.color, !!r.factors?.no_market)}
         </div>
-        ${regionSpark(r.key, st.color, !!r.factors?.no_market)}
         ${regionHeadline(r)}
-        <div style="margin-top:auto;padding-top:.55rem;font-family:'Share Tech Mono',monospace;font-size:.66rem;color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${r.top_market ? escapeHtml(r.top_market) : ''}">${r.top_market ? '📊 ' + escapeHtml(zhMarket(r.top_market)) : '&nbsp;'}</div>
-      </div>`;
+        <button type="button" class="rc-more" aria-expanded="false" onclick="const c=this.closest('.rc');this.setAttribute('aria-expanded',c.classList.toggle('open'));this.textContent=c.classList.contains('open')?'收合細項':'看三項分數與 7 天走勢'">看三項分數與 7 天走勢</button>
+        <div class="rc-market" title="${r.top_market ? escapeHtml(r.top_market) : ''}">${r.top_market ? '📊 ' + escapeHtml(zhMarket(r.top_market)) : '&nbsp;'}</div>
+      </article>`;
     }).join('');
   }
 
+  renderHeroBoard(regions);
   window.refreshKalshiReferences?.();
   const upd = document.getElementById('region-board-updated');
   if (upd) upd.textContent = '快照：' + observedTime() + ' · Polymarket + GDELT + FIRMS + ADS-B';
@@ -4590,6 +4633,7 @@ async function fetchFirmsEvents() { /* no-op: 改由 fetchRealPizzaData 從 data
   document.addEventListener('scroll',function(){tip.classList.remove('on');},{passive:true});
 })();
 </script>
+<link rel="stylesheet" href="/theme-8bit.css?v=20261130a">
 </body>
 </html>
 

@@ -136,3 +136,5 @@ GDELT DOC API 對共用 IP（GitHub runner 及雲端主機）第一個請求即�
 
 2026-10-30 地區卡顯示近 3 次中位數（使用者要求「忠實反映，不低估也不高估」）：新聞強度只看 2 小時窗，台海兩輪間可從 18 跳到 36 再回 24。`fetch_data.region_display` 在 build_region_risks 之後，把 regions[].score／level 改為「本輪 + 6.5 小時內前兩輪（同 MODEL_VERSION、有效數字）」的中位數，不用平均：單輪尖峰或掉 0 不顯示，連續兩輪的變化完整呈現、不被稀釋。本輪原值保存在 score_raw／level_raw，display.method＝median3（samples 為舊→新三值）／airspace（notam_closure 或 NOTAM ≥75，直接顯示本輪）／latest（前兩輪不足或本輪無分數）。history.json 的 regions 仍存原值（中位數以原值計算、7 天走勢畫原值），另存 regions_shown 供 24 小時趨勢箭頭比較同一種數字；metrics_daily 存原值。站長跳升通知 `alerts.region_jumps` 改讀原值，不受中位數延遲。卡片標「近 3 次中位數（本次 N）」。驗證：tests/test_region_display.py。
 
+2026-11-30 8-bit 改版（使用者要求，只改前端）：新樣式在 `theme-8bit.css`（頁尾最後載入，覆蓋舊的行內樣式；像素字只用在標題／數字／標籤，閱讀文字用黑體）。首屏改為 `#hero-board`：`renderHeroBoard(regions)`（由 renderRegions 呼叫）顯示分數最高的合格地區與五區排行，只讀資料、不改分數；暫定或無分數的地區不排名並註明。地區卡改為 `.rc`（分段血條、像素階梯 7 天走勢 regionSpark），手機版三項分數與走勢收在「看三項分數與 7 天走勢」按鈕後。區塊順序：排行 → 地區卡 → 台海 → 新聞 → 空中動態 → TG → 披薩 → WPI 實驗（仍預設收合）→ 避難指南 → 中國 → 市場與背景。資料、計分、通知都不變。驗證：tests/test_frontend.cjs。
+

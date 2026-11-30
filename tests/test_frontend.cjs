@@ -31,10 +31,11 @@ assert.equal(d.querySelector('#source-health'),null);
 const experimental=d.querySelector('#experimental-observations');
 assert.ok(experimental && !experimental.open); // experimental WPI block collapsed by default
 assert.equal(experimental.parentElement.className,'container');
-// Pizza & bars are the lead feature: first on the page, outside the collapsed WPI block.
+// 2026-11 8-bit layout: the region ranking leads the page (owner-approved); pizza stays outside the collapsed WPI block.
 const pizzaCard=d.querySelector('#pizza-card');
-assert.equal(pizzaCard.parentElement.firstElementChild,pizzaCard);
+assert.equal(pizzaCard.parentElement.firstElementChild.id,'hero-board');
 assert.ok(!experimental.contains(pizzaCard));
+assert.ok(d.querySelector('#hero-board').compareDocumentPosition(d.querySelector('#region-board'))&4,'ranking before region cards');
 for(const selector of ['.hero-strip','.wpi-section']) {
   assert.equal(d.querySelectorAll(selector).length,1);
   assert.ok(experimental.contains(d.querySelector(selector)));
@@ -225,6 +226,14 @@ if(mode==='valid'){
  // Stale/legacy load path clears factors before rendering; no observation score survives.
  w.renderRegions(cases.map(r=>({...r,score:null,factors:{}})));
  assert.ok(!board.textContent.includes('單一來源觀測'));
+ assert.ok(d.querySelector('#hb-top').textContent.includes('地區資料不足或已過期'),'no ranking without qualified scores');
+ const ranked=[{key:'taiwan',name:'台海',flag:'',score:23,level:'WATCH',factors:{poly:5,gdelt:40,notam:50}},
+   {key:'ukraine',name:'俄烏',flag:'',score:55,level:'HIGH',factors:{poly:60,gdelt:50,notam:50}},
+   {key:'korea',name:'朝鮮',flag:'',score:null,level:'INSUFFICIENT_DATA',factors:{}}];
+ w.renderRegions(ranked);
+ assert.deepEqual([...d.querySelectorAll('#hb-rank .hb-row')].map(a=>a.querySelector('span').textContent.trim()),['俄烏','台海']);
+ assert.ok(d.querySelector('#hb-top').textContent.includes('55')&&d.querySelector('#hb-top').textContent.includes('高度風險'));
+ assert.ok(d.querySelector('#hb-rank-note').textContent.includes('另有 1 區資料不足'));
 }
 
 if(mode==='valid'){
