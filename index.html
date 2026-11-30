@@ -1431,6 +1431,65 @@
 </div>
 
 <div class="container">
+  <!-- ══════════ 置頂重點：五角大廈披薩指數（說明 + 店家人流）══════════ -->
+  <div class="card pizza-bar-card" id="pizza-card" style="margin-bottom:1.5rem">
+    <div class="pbi-header">
+      <div class="pbi-title-row win-bar">
+        <div>
+          <div class="section-title" style="margin:0 0 .2rem"><svg class="px-ic"><use href="#ic-pizza"/></svg> 五角大廈披薩指數</div>
+          <div class="pz-sub">五角大廈周邊 6 家披薩店的 Google 熱門時段人流 · 現在的人潮和平常比</div>
+        </div>
+        <div class="pz-level" aria-live="polite">
+          <div class="pz-level-lbl">披薩人流</div>
+          <div class="pz-level-val" id="pizza-level">--</div>
+          <div class="pz-level-sub" id="pizza-index">--</div>
+        </div>
+      </div>
+      <div class="pz-explain">
+        <div class="pz-explain-h">什麼是披薩指數？</div>
+        <ol>
+          <li><b>由來</b>民間流傳的說法。五角大廈的人如果深夜大量加班，附近披薩店外送會突然變多；過去幾次美軍行動前都有類似傳聞（見下方「歷史傳聞」）。</li>
+          <li><b>怎麼看</b>本站追蹤五角大廈周邊 6 家披薩店的 Google 熱門時段人流，跟每家店平常這個時段比。附近酒吧反而冷清，代表人可能還留在辦公室。</li>
+          <li><b>怎麼解讀</b>明顯比平常忙才值得留意。這是有趣的旁證，不是證據：天氣、球賽、假日都會讓人流變動，請和其他訊號一起看。</li>
+        </ol>
+      </div>
+      <div id="pizza-radar-summary" class="pizza-radar-summary" aria-live="polite"></div>
+    </div>
+
+    <div class="pz-3d" id="pz-3d">
+      <div class="pz-3d-stats">
+        <div class="pz-3d-stat pz-3d-pizza"><span class="pz-3d-k">🍕 披薩店營業中</span><b id="pz-3d-pizza">--</b></div>
+        <div class="pz-3d-stat pz-3d-bar"><span class="pz-3d-k">🍺 酒吧營業中</span><b id="pz-3d-bars">--</b></div>
+        <div class="pz-3d-why" id="pz-3d-why"></div>
+      </div>
+      <div class="pz-sky" id="pz-sky" role="img" aria-label="五角大廈周邊披薩店與酒吧：樓高是人流，亮窗是營業中"></div>
+      <div class="pz-3d-legend"><i class="pz-k-pizza"></i>披薩店營業中 <i class="pz-k-bar"></i>酒吧營業中 <i class="pz-k-off"></i>未營業／無資料 · 樓高＝人流（沒有即時值時用平常這時段的人潮）</div>
+    </div>
+
+    <div id="pizza-hourly-legend" hidden class="pz-legend"></div>
+    <div class="pizza-tracker-grid" id="pizza-shops-grid">
+      <div style="grid-column:1/-1;text-align:center;padding:.8rem;font-size:.75rem;color:var(--text-dim)">載入中…</div>
+    </div>
+
+    <div class="pz-bars">
+      <div class="pz-bars-hd">🍺 酒吧對照（反向訊號）</div>
+      <div id="pizza-bars-line" class="pz-bars-line">--</div>
+      <ul id="pizza-bars-hours" class="pz-bars-hours" hidden></ul>
+      <p class="pz-note">判讀：披薩店偏忙、同時附近酒吧下班後冷清，只代表兩項人流同向；可能是加班，也可能是天氣、球賽或假日，不能證實軍事行動。</p>
+    </div>
+
+    <details class="pz-lore">
+    <summary>歷史傳聞（未經驗證，不計分）</summary>
+    <div class="ph-scroll">
+      <div class="ph-chip"><div class="ph-chip-year">1983</div><div class="ph-chip-event">格瑞那達入侵前夕</div><div class="ph-chip-tag"><svg class="px-ic"><use href="#ic-pizza"/></svg> 激增</div></div>
+      <div class="ph-chip"><div class="ph-chip-year">1990</div><div class="ph-chip-event">CIA 單夜訂 21 個披薩</div><div class="ph-chip-tag"><svg class="px-ic"><use href="#ic-pizza"/></svg>×21</div></div>
+      <div class="ph-chip"><div class="ph-chip-year">1991</div><div class="ph-chip-event">沙漠風暴 101 筆外送</div><div class="ph-chip-tag"><svg class="px-ic"><use href="#ic-pizza"/></svg>×101</div></div>
+      <div class="ph-chip"><div class="ph-chip-year">2003</div><div class="ph-chip-event">伊拉克戰爭前</div><div class="ph-chip-tag"><svg class="px-ic"><use href="#ic-pizza"/></svg> 傳聞</div></div>
+      <div class="ph-chip"><div class="ph-chip-year">2011</div><div class="ph-chip-event">擊斃賓拉登當夜</div><div class="ph-chip-tag"><svg class="px-ic"><use href="#ic-pizza"/></svg> 傳聞</div></div>
+    </div>
+    </details>
+  </div><!-- /.pizza-bar-card -->
+
   <!-- ══════════ 首屏：現在最需要注意的地區 + 地區排行（renderHeroBoard）══════════ -->
   <div class="hb" id="hero-board" aria-live="polite">
     <div class="card"><div class="section-title win-bar">⚔️ 現在最需要注意</div><div id="hb-top"><p class="hb-note">載入地區資料…</p></div></div>
@@ -1612,55 +1671,6 @@
     <span class="tg-cta-go">加入頻道 →</span>
   </a>
 
-  <div class="card pizza-bar-card" id="pizza-card" style="margin-bottom:1.5rem">
-    <div class="pbi-header">
-      <div class="pbi-title-row win-bar">
-        <div>
-          <div class="section-title" style="margin:0 0 .2rem"><svg class="px-ic"><use href="#ic-pizza"/></svg> 五角大廈披薩指數</div>
-          <div class="pz-sub">五角大廈周邊 6 家披薩店的 Google 熱門時段人流 · 現在的人潮和平常比</div>
-        </div>
-        <div class="pz-level" aria-live="polite">
-          <div class="pz-level-lbl">披薩人流</div>
-          <div class="pz-level-val" id="pizza-level">--</div>
-          <div class="pz-level-sub" id="pizza-index">--</div>
-        </div>
-      </div>
-      <div id="pizza-radar-summary" class="pizza-radar-summary" aria-live="polite"></div>
-    </div>
-
-    <div class="pz-3d" id="pz-3d">
-      <div class="pz-3d-stats">
-        <div class="pz-3d-stat pz-3d-pizza"><span class="pz-3d-k">🍕 披薩店營業中</span><b id="pz-3d-pizza">--</b></div>
-        <div class="pz-3d-stat pz-3d-bar"><span class="pz-3d-k">🍺 酒吧營業中</span><b id="pz-3d-bars">--</b></div>
-        <div class="pz-3d-why" id="pz-3d-why"></div>
-      </div>
-      <div class="pz-3d-stage"><canvas id="pz-3d-canvas" aria-hidden="true"></canvas></div>
-      <div class="pz-3d-legend"><i class="pz-k-pizza"></i>披薩店 <i class="pz-k-bar"></i>酒吧 <i class="pz-k-off"></i>未營業／無資料 · 中央為五角大廈，柱高＝人流（沒有即時值時用平常這時段的人潮），位置為示意</div>
-    </div>
-
-    <div id="pizza-hourly-legend" hidden class="pz-legend"></div>
-    <div class="pizza-tracker-grid" id="pizza-shops-grid">
-      <div style="grid-column:1/-1;text-align:center;padding:.8rem;font-size:.75rem;color:var(--text-dim)">載入中…</div>
-    </div>
-
-    <div class="pz-bars">
-      <div class="pz-bars-hd">🍺 酒吧對照（反向訊號）</div>
-      <div id="pizza-bars-line" class="pz-bars-line">--</div>
-      <ul id="pizza-bars-hours" class="pz-bars-hours" hidden></ul>
-      <p class="pz-note">判讀：披薩店偏忙、同時附近酒吧下班後冷清，只代表兩項人流同向；可能是加班，也可能是天氣、球賽或假日，不能證實軍事行動。</p>
-    </div>
-
-    <details class="pz-lore">
-    <summary>歷史傳聞（未經驗證，不計分）</summary>
-    <div class="ph-scroll">
-      <div class="ph-chip"><div class="ph-chip-year">1983</div><div class="ph-chip-event">格瑞那達入侵前夕</div><div class="ph-chip-tag"><svg class="px-ic"><use href="#ic-pizza"/></svg> 激增</div></div>
-      <div class="ph-chip"><div class="ph-chip-year">1990</div><div class="ph-chip-event">CIA 單夜訂 21 個披薩</div><div class="ph-chip-tag"><svg class="px-ic"><use href="#ic-pizza"/></svg>×21</div></div>
-      <div class="ph-chip"><div class="ph-chip-year">1991</div><div class="ph-chip-event">沙漠風暴 101 筆外送</div><div class="ph-chip-tag"><svg class="px-ic"><use href="#ic-pizza"/></svg>×101</div></div>
-      <div class="ph-chip"><div class="ph-chip-year">2003</div><div class="ph-chip-event">伊拉克戰爭前</div><div class="ph-chip-tag"><svg class="px-ic"><use href="#ic-pizza"/></svg> 傳聞</div></div>
-      <div class="ph-chip"><div class="ph-chip-year">2011</div><div class="ph-chip-event">擊斃賓拉登當夜</div><div class="ph-chip-tag"><svg class="px-ic"><use href="#ic-pizza"/></svg> 傳聞</div></div>
-    </div>
-    </details>
-  </div><!-- /.pizza-bar-card -->
 
   <details id="experimental-observations" style="margin:1.5rem 0;border:1px solid var(--border);padding:1rem">
     <summary style="cursor:pointer;color:var(--text)">WPI 實驗指數（人工權重，未回測）</summary>
@@ -2432,42 +2442,68 @@ function renderPizza3D(json) {
     // 營業狀態隨時間改變，不必等下一份資料：每 5 分鐘依營業時間重算
     setInterval(() => { if (!document.hidden) renderPizza3D(PIZZA_3D.json); }, 300000);
   }
-  if (PIZZA_3D.scene) PIZZA_3D.scene.update(states);
-  startPizza3D(box);
-}
-function startPizza3D(box) {
-  const T = window.WarhubThree, canvas = document.getElementById('pz-3d-canvas');
-  if (PIZZA_3D.started || !canvas) return;
-  if (!T || !T.webglOK()) { if (T) box.classList.add('no-gl'); return; }
-  PIZZA_3D.started = true;
-  const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  let inView = false, raf = null, last = 0;
-  const frame = ts => {
-    raf = null;
-    const sc = PIZZA_3D.scene; if (!sc) return;
-    sc.render(reduced ? 0 : Math.min(0.05, (ts - (last || ts)) / 1000) * 0.18); last = ts;
-    if (!reduced && inView && !document.hidden) raf = requestAnimationFrame(frame);
-  };
-  const kick = () => { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
-  const size = () => {
-    const sc = PIZZA_3D.scene, st = canvas.parentElement; if (!sc || !st.clientWidth) return;
-    sc.resize(st.clientWidth, st.clientHeight, Math.min(2, window.devicePixelRatio || 1)); kick();
-  };
-  const begin = () => T.load().then(THREE => {
-    PIZZA_3D.scene = T.pentagon(THREE, canvas);
-    PIZZA_3D.scene.update(PIZZA_3D.states);
-    size();
-    if ('ResizeObserver' in window) new ResizeObserver(size).observe(canvas.parentElement);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && inView) kick(); });
-  }).catch(() => box.classList.add('no-gl'));
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(es => {
-      inView = es[0].isIntersecting;
-      if (inView) { if (!PIZZA_3D.loading) { PIZZA_3D.loading = true; begin(); } else kick(); }
-    }, { rootMargin: '200px' }).observe(box);
-  } else { inView = true; begin(); }
+  renderPizzaSkyline(states);
 }
 
+// 像素夜景：每家店一棟樓，樓高＝人流（0–100，沒有即時值時用平常這時段），亮窗＝營業中。排列不代表距離。
+const SKY_SHORT = { 'We, The Pizza': 'We', 'Pizzato Pizza': 'Pizzato', 'Papa Johns Pizza': 'Papa J',
+  "Domino's Pizza (Pentagon Closest)": "Domino's", 'Extreme Pizza': 'Extreme', 'District Pizza Palace': 'District',
+  'Crystal City Sports Pub': 'Crystal', "Freddie's Beach Bar": "Freddie's", 'Highline RxR': 'Highline', "Ireland's Four Courts": "Ireland's" };
+function renderPizzaSkyline(states) {
+  const el = document.getElementById('pz-sky');
+  if (!el) return;
+  const all = Object.entries(states || {}).filter(([, v]) => !v.gone);
+  if (!all.length) { el.innerHTML = ''; return; }
+  const pizza = all.filter(([, v]) => !v.bar), bars = all.filter(([, v]) => v.bar);
+  const stack = el.clientWidth > 0 && el.clientWidth < 520;
+  const TW = 9, STEP = 14, MAXH = 20, TOP = 6, GROUND = TOP + MAXH + 4, ROW = GROUND + 7, fs = stack ? 3.6 : 3;
+  const font = `font-family:'Cubic 11',monospace;font-size:${fs}px`;
+  let out = '';
+  const rect = (x, y, w, h, fill, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"${extra}/>`;
+  const text = (x, y, t, fill) => `<text x="${x}" y="${y}" text-anchor="middle" style="${font};fill:${fill}">${escapeHtml(t)}</text>`;
+  const tower = (x, y0, [name, v]) => {
+    const open = v.state === 'open', lit = v.bar ? '#4fc3f7' : '#ffc83d', ground = y0 + GROUND;
+    const lvl = typeof v.level === 'number' && Number.isFinite(v.level) ? Math.max(0, Math.min(100, v.level)) : null;
+    const h = open ? (lvl == null ? 10 : 4 + Math.round(lvl / 100 * MAXH)) : v.state === 'closed' ? 4 : 6;
+    const top = ground - h;
+    let t = rect(x, top, TW, h, open ? '#26324a' : v.state === 'closed' ? '#151b27' : '#1c2432');
+    for (let wy = top + 2; wy < ground - 1; wy += 3)
+      for (const wx of [x + 2, x + 5]) t += rect(wx, wy, 2, 1, open ? lit : v.state === 'closed' ? '#0b1019' : '#2a3550');
+    t += rect(x + 3, top - 1, 3, 1, open ? lit : '#3d4b6b');
+    if (open && lvl != null) t += text(x + TW / 2, top - 2.5, Math.round(lvl) + '%', lit);
+    t += text(x + TW / 2, ground + 4.6, SKY_SHORT[name] || name.split(' ')[0], open ? '#dfe6ef' : '#98a4b8');
+    return t;
+  };
+  const pentagon = (cx, cy, r) => {
+    const pts = Array.from({ length: 5 }, (_, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
+    const inside = (x, y, k) => pts.every((p, i) => { const q = pts[(i + 1) % 5], c = [cx + (p[0] - cx) * k, cy + (p[1] - cy) * k], d = [cx + (q[0] - cx) * k, cy + (q[1] - cy) * k];
+      return (d[0] - c[0]) * (y - c[1]) - (d[1] - c[1]) * (x - c[0]) >= 0; });
+    let g = '';
+    for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++)
+      if (inside(x + .5, y + .5, 1) && !inside(x + .5, y + .5, .45)) g += rect(x, y, 1, 1, '#9aa6b4');
+    return g;
+  };
+  const head = (x0, y0) => pentagon(x0 + 6, y0 + GROUND - 6.5, 5.5) + text(x0 + 6, y0 + GROUND + 4.6, '五角大廈', '#98a4b8');
+  const row = (list, x0, y0, step = STEP) => list.map((it, i) => tower(x0 + i * step, y0, it)).join('');
+  let W, H;
+  if (stack) {
+    // Phones: rows of 3 pizza shops, then the bars, wider spacing so names do not collide.
+    const rows = [pizza.slice(0, 3), pizza.slice(3), bars].filter(r => r.length), S = 18;
+    W = 15 + Math.max(...rows.map(r => r.length)) * S; H = ROW * rows.length;
+    out = head(0, 0) + rows.map((r, i) => row(r, 15, i * ROW, S) + rect(0, i * ROW + GROUND, W, 1, '#3d4b6b')).join('');
+  } else {
+    const xb = 15 + pizza.length * STEP + 6;
+    W = xb + bars.length * STEP; H = ROW;
+    out = head(0, 0) + row(pizza, 15, 0) + rect(xb - 4, TOP + 6, 1, GROUND - TOP - 6, '#2a3550') + row(bars, xb, 0)
+        + rect(0, GROUND, W, 1, '#3d4b6b');
+  }
+  el.innerHTML = `<svg viewBox="-1 0 ${W + 2} ${H}" shape-rendering="crispEdges" aria-hidden="true">${out}</svg>`;
+  if (!el.dataset.watch && 'ResizeObserver' in window) {
+    el.dataset.watch = '1';
+    let was = stack;
+    new ResizeObserver(() => { const now = el.clientWidth > 0 && el.clientWidth < 520; if (now !== was) { was = now; renderPizzaSkyline(PIZZA_3D?.states); } }).observe(el);
+  }
+}
 function renderPizzaBlock(json) {
   const shops = Array.isArray(json?.pizza) ? json.pizza : [];
   renderPizzaShops(shops, json?.updated_at, json?.venue_hours);

@@ -31,10 +31,13 @@ assert.equal(d.querySelector('#source-health'),null);
 const experimental=d.querySelector('#experimental-observations');
 assert.ok(experimental && !experimental.open); // experimental WPI block collapsed by default
 assert.equal(experimental.parentElement.className,'container');
-// 2026-11 8-bit layout: the region ranking leads the page (owner-approved); pizza stays outside the collapsed WPI block.
+// Pizza & bars are the lead feature: first on the page (with an explainer), outside the collapsed WPI block;
+// the region ranking follows, then the region cards.
 const pizzaCard=d.querySelector('#pizza-card');
-assert.equal(pizzaCard.parentElement.firstElementChild.id,'hero-board');
+assert.equal(pizzaCard.parentElement.firstElementChild,pizzaCard);
 assert.ok(!experimental.contains(pizzaCard));
+assert.ok(pizzaCard.querySelector('.pz-explain').textContent.includes('什麼是披薩指數'));
+assert.ok(pizzaCard.compareDocumentPosition(d.querySelector('#hero-board'))&4,'pizza before the region ranking');
 assert.ok(d.querySelector('#hero-board').compareDocumentPosition(d.querySelector('#region-board'))&4,'ranking before region cards');
 for(const selector of ['.hero-strip','.wpi-section']) {
   assert.equal(d.querySelectorAll(selector).length,1);
