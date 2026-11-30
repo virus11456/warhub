@@ -36,6 +36,10 @@ assert.equal(experimental.parentElement.className,'container');
 const pizzaCard=d.querySelector('#pizza-card');
 assert.equal(pizzaCard.parentElement.firstElementChild,pizzaCard);
 assert.ok(!experimental.contains(pizzaCard));
+// Section nav: every link targets an existing section, pizza first.
+{const navLinks=[...d.querySelectorAll('#sec-nav a')];assert.ok(navLinks.length>=6);
+ assert.equal(navLinks[0].getAttribute('href'),'#pizza-card');
+ for(const a of navLinks) assert.ok(d.querySelector(a.getAttribute('href')),a.getAttribute('href'));}
 assert.ok(pizzaCard.querySelector('.pz-explain').textContent.includes('什麼是披薩指數'));
 assert.ok(pizzaCard.compareDocumentPosition(d.querySelector('#hero-board'))&4,'pizza before the region ranking');
 assert.ok(d.querySelector('#hero-board').compareDocumentPosition(d.querySelector('#region-board'))&4,'ranking before region cards');
