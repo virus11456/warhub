@@ -271,3 +271,20 @@ body.theme-8bit .card :is(table) { border-collapse:collapse; }
 body.theme-8bit .card :is(th) { font-family:var(--f-pix); font-weight:400; font-size:12px; color:var(--text-dim); background:var(--raise); }
 body.theme-8bit .card :is(td,th) { border-color:var(--border) !important; }
 body.theme-8bit .card tr + tr td { border-top:2px dashed var(--border) !important; }
+
+/* ── section nav (sticky with the header) ── */
+body.theme-8bit .sec-nav { max-width:1280px; margin:0 auto; display:flex; gap:6px; padding:0 0 8px; overflow-x:auto; scrollbar-width:none; }
+body.theme-8bit .sec-nav::-webkit-scrollbar { display:none; }
+body.theme-8bit .sec-nav a { flex:none; display:inline-flex; align-items:center; gap:5px; min-height:36px; padding:6px 11px;
+  font-family:var(--f-pix); font-size:13px; color:var(--text); background:var(--bg3); text-decoration:none; margin:2px;
+  box-shadow:0 -2px var(--border),0 2px var(--border),-2px 0 var(--border),2px 0 var(--border); }
+body.theme-8bit .sec-nav a:hover { background:var(--raise); color:var(--text-primary); }
+body.theme-8bit .sec-nav a[aria-current="true"] { background:var(--accent3); color:#0a0d14;
+  box-shadow:0 -2px #8a6a14,0 2px #8a6a14,-2px 0 #8a6a14,2px 0 #8a6a14; }
+body.theme-8bit .sec-nav .px-ic { width:16px; height:16px; }
+body.theme-8bit :is(#pizza-card,#hero-board,#taiwan-insight-card,#news-card,#air-card,#poly-card,#prep-guides-card) { scroll-margin-top:calc(var(--hdr-h,100px) + 12px); }
+@media (max-width:640px) { body.theme-8bit .sec-nav { padding-bottom:6px; } body.theme-8bit .sec-nav a { min-height:40px; font-size:13px; } }
+/* Sticky header needs a non-scrolling ancestor: clip (not hidden) still prevents sideways scroll. */
+html:has(body.theme-8bit), body.theme-8bit { overflow-x:clip !important; }
+body.theme-8bit header { height:auto !important; }
+body.theme-8bit header { position:sticky !important; top:0; z-index:100 !important; background:#080b12 !important; }

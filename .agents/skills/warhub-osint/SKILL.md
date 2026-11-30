@@ -140,3 +140,5 @@ GDELT DOC API 對共用 IP（GitHub runner 及雲端主機）第一個請求即�
 
 2026-12-01 版面調整（使用者要求）：披薩指數回到全頁第一個（使用者：最重要、要在上面），卡片開頭加「什麼是披薩指數？」三點說明（由來／怎麼看／怎麼解讀，明寫只是旁證）。原 three.js 3D 五角大廈圖換成像素夜景 `renderPizzaSkyline(states)`（SVG，每家店一棟樓，樓高＝人流 0–100、無即時值用平常這時段，亮窗＝營業中，排列不代表距離；手機每排 3–4 棟）；`pizzaOpenStates` 與營業計數不變，three-scenes.js 只剩地球圖使用。避難指南共用 `guides/style.css` 改為同一套 8-bit 樣式；卡片內的小區塊（店家圖、空中動態、台海市場等）改像素框。標題列改為隨內容長高（不再固定 58px 壓到跑馬燈）。
 
+2026-12-01 區塊導覽列（使用者選擇，只改前端）：標題列下方 `#sec-nav`（披薩／地區／台海／新聞／空中／市場／指南），跟著標題列固定在上方；點擊跳到該區並以 `--hdr-h` 的 scroll-margin 避開標題列，IntersectionObserver 標出目前區塊。原本 `.container, header { position:relative }` 與 `html,body{overflow-x:hidden}` 讓標題列從來沒有固定，theme-8bit.css 改為 sticky 並用 overflow-x:clip。新增區塊時記得在導覽列補連結；tests/test_frontend.cjs 檢查每個連結都有對應區塊。
+
