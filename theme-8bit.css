@@ -232,3 +232,42 @@ body.theme-8bit :is(.news-title,.ti-conclusion,.hl,.headline) { font-family:var(
   body.theme-8bit .live-dot { animation:none !important; }
   body.theme-8bit :is(.nav-guides,.nav-tg,.language-switch button):active { transform:none; }
 }
+
+/* ── pizza (page lead): explainer, pixel skyline, compact layout ── */
+body.theme-8bit .pz-explain { margin:0 3px 16px; padding:14px 16px 10px; background:var(--bg2); position:relative;
+  box-shadow:0 -2px var(--border),0 2px var(--border),-2px 0 var(--border),2px 0 var(--border); }
+body.theme-8bit .pz-explain::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--accent3); }
+body.theme-8bit .pz-explain-h { font-family:var(--f-pix); font-size:16px; color:var(--accent3); margin-bottom:6px; }
+body.theme-8bit .pz-explain ol { list-style:none; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+body.theme-8bit .pz-explain li { font-size:14px; line-height:1.65; color:var(--text); }
+body.theme-8bit .pz-explain li b { display:block; font-family:var(--f-pix); font-weight:400; font-size:13px; color:var(--text-primary); margin-bottom:2px; }
+body.theme-8bit .pz-3d { grid-template-columns:minmax(150px,190px) minmax(0,1fr) !important; align-items:center; gap:10px 22px !important;
+  padding:14px 16px !important; border:0 !important; background:var(--bg2) !important; margin:0 3px 16px !important;
+  box-shadow:0 -2px var(--border),0 2px var(--border),-2px 0 var(--border),2px 0 var(--border); }
+body.theme-8bit .pz-3d-stats { justify-content:flex-start; }
+body.theme-8bit .pz-3d-stat b { font-family:var(--f-num) !important; font-size:20px !important; color:var(--text-primary); }
+body.theme-8bit .pz-3d-k { font-family:var(--f-pix); font-size:12px; }
+body.theme-8bit .pz-sky { min-width:0; max-width:680px; }
+body.theme-8bit .pz-sky svg { display:block; width:100%; height:auto; }
+body.theme-8bit .pz-3d-legend { font-family:var(--f-pix); font-size:12px !important; }
+body.theme-8bit .pz-3d-legend i { border-radius:0; }
+@media (max-width:900px) { body.theme-8bit .pz-explain ol { grid-template-columns:1fr; gap:8px; } }
+@media (max-width:640px) { body.theme-8bit .pz-3d { grid-template-columns:1fr !important; } }
+
+/* ── small panels inside cards: pixel frames instead of 1px lines ── */
+body.theme-8bit .card :is(.ti-panel,.pla-chart-panel,.pizza-shop,.pz-bars,.ti-market,.air-regions,.avi-box,.avi-item,
+  .prep-item,.warmap-wrap,.pizza-radar-summary,.ph-chip,.fh-chart,.usda-row,.poly-item) {
+  border:0 !important; border-radius:0 !important; background:var(--bg2) !important;
+  box-shadow:0 -2px var(--border),0 2px var(--border),-2px 0 var(--border),2px 0 var(--border) !important;
+}
+body.theme-8bit .card :is(.pizza-shop,.avi-box,.prep-item,.poly-item) { margin:2px; }
+body.theme-8bit .card .ti-market { padding:12px !important; }
+body.theme-8bit .card .air-row { border-color:var(--border) !important; }
+body.theme-8bit .card :is(.pz-bars,.pizza-radar-summary) { position:relative; }
+body.theme-8bit .card :is(.pz-bars,.pizza-radar-summary)::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--accent3); }
+body.theme-8bit .card .pizza-radar-summary.ok::before { background:var(--accent); }
+body.theme-8bit .card .pizza-radar-summary.hot::before { background:var(--accent2); }
+body.theme-8bit .card :is(table) { border-collapse:collapse; }
+body.theme-8bit .card :is(th) { font-family:var(--f-pix); font-weight:400; font-size:12px; color:var(--text-dim); background:var(--raise); }
+body.theme-8bit .card :is(td,th) { border-color:var(--border) !important; }
+body.theme-8bit .card tr + tr td { border-top:2px dashed var(--border) !important; }
