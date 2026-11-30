@@ -60,7 +60,11 @@ body.theme-8bit header {
   background:rgba(8,11,18,.97) !important; backdrop-filter:none !important;
   border-bottom:var(--px) solid var(--border) !important; padding:0 20px;
 }
-body.theme-8bit .header-inner { max-width:1280px; height:58px; }
+body.theme-8bit .header-inner { max-width:1280px; height:auto !important; min-height:58px; flex-wrap:wrap; gap:6px 14px; padding:6px 0; }
+body.theme-8bit .hdr-left, body.theme-8bit .header-status { flex-wrap:wrap; row-gap:6px; }
+body.theme-8bit .header-status { margin-left:auto; }
+@media (max-width:1440px) { body.theme-8bit .hdr-left .network-links { display:none !important; } }
+@media (max-width:1180px) { body.theme-8bit #clock .clk:not(:first-child) { display:none; } body.theme-8bit .logo .logo-sub { display:none; } }
 body.theme-8bit .logo { font-family:var(--f-num) !important; font-size:18px !important; color:var(--text-primary) !important; letter-spacing:1px !important; }
 body.theme-8bit .logo span:not(.logo-sub) { color:var(--accent2) !important; }
 body.theme-8bit .logo .logo-sub { font-family:var(--f-pix) !important; font-size:12px !important; letter-spacing:normal !important;
