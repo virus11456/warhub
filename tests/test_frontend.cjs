@@ -60,7 +60,12 @@ assert.ok(hot.textContent.includes('1 家店人流高於平常（最高為平常
 // Level, index and bars: a missing index is not shown as 0.
 {const w=d.defaultView;w.renderPizzaBlock({pizza:[],pizza_summary:{level:'busy',index:0},bars:{available:true,emptiness:30,avg_delta:-30,open_count:3,total:4}});
 assert.equal(d.querySelector('#pizza-level').textContent,'偏忙');assert.ok(d.querySelector('#pizza-index').textContent.includes('異常指數 0 / 100'));
-assert.ok(d.querySelector('#pizza-bars-line').textContent.startsWith('異常冷清（比平常 -30%，3/4'));
+assert.ok(d.querySelector('#pizza-bars-line').textContent.startsWith('明顯比平常冷清（整體比平常 -30 個百分點，3/4'));
+// One very quiet bar while the rest are busier: name it, and do not call the whole group quiet.
+w.renderPizzaBlock({pizza:[],pizza_summary:{},bars:{available:true,emptiness:19.2,avg_delta:9.7,open_count:3,total:4,bars:[
+  {name:'Crystal City Sports Pub',live_available:true,live_busyness:26,delta:-32},{name:"Freddie's Beach Bar",live_available:true,live_busyness:75,delta:48},
+  {name:"Ireland's Four Courts",live_available:true,live_busyness:49,delta:13}]}});
+assert.equal(d.querySelector('#pizza-bars-line').textContent,'Crystal City Sports Pub 比平常冷清（整體比平常 +10 個百分點，3/4 家有即時資料）');
 w.renderPizzaBlock({pizza:[],pizza_summary:{level:null,index:null},bars:{available:false,reason:'非下班時段'}});
 assert.equal(d.querySelector('#pizza-level').textContent,'--');assert.ok(d.querySelector('#pizza-index').textContent.includes('資料不足'));
 assert.ok(d.querySelector('#pizza-bars-line').textContent.includes('等待查詢時段'));}

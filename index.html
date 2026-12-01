@@ -1271,7 +1271,7 @@
 
 </style>
 <link rel="stylesheet" href="/i18n.css?v=20260916b">
-<script src="/i18n.js?v=20261201c" defer></script>
+<script src="/i18n.js?v=20261201d" defer></script>
 <script src="/cross-context.js"></script>
 <script src="/three-scenes.js?v=20261029b" defer></script>
 <script src="/kalshi-markets.js?v=20260923a" defer></script>
@@ -2346,10 +2346,13 @@ function renderPizzaBars(json) {
     el.style.color = rows.length ? 'var(--text)' : 'var(--text-dim)';
     return;
   }
-  const empt = b.emptiness ?? 0, delta = b.avg_delta ?? 0;
-  const s = empt >= 25 ? ['異常冷清', 'var(--accent2)'] : empt >= 12 ? ['偏冷清', 'var(--accent3)']
-    : delta > 10 ? ['比平常熱鬧', 'var(--accent)'] : ['正常', 'var(--accent)'];
-  el.textContent = `${s[0]}（比平常 ${delta >= 0 ? '+' : ''}${delta}%，${b.open_count}/${b.total} 家有即時資料）`;
+  // delta 是「即時減平常這小時」的百分點；冷清看個別酒吧，整體平均另外寫，避免「偏冷清（+10）」自相矛盾
+  const delta = Math.round(b.avg_delta ?? 0);
+  const quiet = (b.bars || []).filter(x => x?.live_available && Number.isFinite(x.delta) && x.delta <= -15);
+  const s = quiet.length >= 2 || (b.emptiness ?? 0) >= 25 ? [quiet.length >= 2 ? `${quiet.length} 家明顯比平常冷清` : '明顯比平常冷清', 'var(--accent2)']
+    : quiet.length === 1 ? [`${quiet[0].name} 比平常冷清`, 'var(--accent3)']
+    : delta > 10 ? ['比平常熱鬧', 'var(--accent)'] : ['跟平常差不多', 'var(--accent)'];
+  el.textContent = `${s[0]}（整體比平常 ${delta >= 0 ? '+' : ''}${delta} 個百分點，${b.open_count}/${b.total} 家有即時資料）`;
   el.style.color = s[1];
 }
 
