@@ -149,3 +149,5 @@ GDELT DOC API 對共用 IP（GitHub runner 及雲端主機）第一個請求即�
 2026-12-01 中東涵蓋沙烏地／葉門（使用者要求）：胡塞武裝與沙烏地 11 月起互射，屬伊朗戰爭的延伸戰線，併入 mideast，不另開地區。GDELT Events `REGION_RULES['mideast']` 加 actors YEM／SAU、geo YM／SA；DOC `gdelt_q` 加 houthi／yemen／saudi。規則變寬時以 `gdelt_event_intensity.RULE_VERSIONS` 遞增該區版本：樣本存 `rule_versions`（舊樣本視為 1），基準只取與最新樣本同版本的樣本，所以 mideast 新聞強度會重新累積約 1 天（期間 reason＝baseline_accumulating、不計分），不會因為範圍變大而假性跳升；其他地區照舊。FIRMS 未加沙烏地（東部油田長期燃燒火點會蓋過衝突訊號），NOTAM 未加吉達 FIR（會混入既有基準）。驗證：tests/test_gdelt_event_intensity.py（Yemen/Saudi 計數、版本隔離）。
 
 2026-12-01 規則擴大後的銜接（使用者回報中東從排行消失）：只用版本隔離時，mideast 新聞強度要累積約 30 小時（完整流程約每 2–3 小時一次）才計分，期間地區覆蓋率只剩 0.5 而被判資料不足、排行消失，等於低估熱戰地區。改為 `PREVIOUS_RULES` 保存擴大前的規則：每個樣本同時存 `region_articles_previous`（舊規則計數），新規則基準未滿 12 樣本／24 小時前，用舊規則的本輪計數對舊規則歷史計分（欄位 definition＝previous_rule），新基準就緒後自動切換。舊版本樣本的計數即視為舊規則計數。驗證：tests/test_gdelt_event_intensity.py PreviousRuleFallbackTests。
+
+2026-10-29 主要新聞挑選：`headline_usable` 略過 Opinion／Editorial／Analysis／社論／評論／投書等，以及少於 6 字的標題（如只有「俄烏戰爭」）；排序改為中文標題優先 → 軍事行動關鍵字 → 最新。驗證：tests/test_region_jump.py HeadlineChoiceTests。
