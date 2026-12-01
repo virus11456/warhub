@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 
 QUERIES = {
     'ukraine': '(Ukraine OR Russia OR Kyiv) (war OR military OR ceasefire OR missile)',
-    'mideast': '(Iran OR Israel OR Gaza OR Lebanon) (war OR military OR ceasefire OR missile)',
+    'mideast': '(Iran OR Israel OR Gaza OR Lebanon OR Yemen OR Houthi OR "Saudi Arabia") (war OR military OR ceasefire OR missile)',
     # 2026-10-08: widened after live RSS gave ~5 items/24h; place names plus drills/warship/coast guard (~21/24h).
     'taiwan': ('(Taiwan OR "Taiwan Strait" OR Taipei OR Kinmen OR Matsu) '
                '(military OR exercise OR drills OR blockade OR aircraft OR warship OR "coast guard" OR invasion OR defense)'),

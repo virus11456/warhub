@@ -55,6 +55,18 @@ class CountingTests(unittest.TestCase):
         with self.assertRaises(ValueError): gei.batch_stamps('20261008120700')
 
 
+    def test_middle_east_includes_yemen_and_saudi_arabia(self):
+        counts = gei.count_articles([[event(1, 8, a1='YEM', a2='SAU'), event(2, 3, geo='SA'), event(3, 2, geo='YM'),
+                                      event(4, 50, quad='1', a1='SAU')]])
+        self.assertEqual(counts['region_articles']['mideast'], 13)  # cooperation (quad 1) is not conflict
+
+    def test_samples_record_rule_versions(self):
+        counts = gei.count_articles([[event(1, 5, a1='IRN')]])
+        row = gei.sample(counts, NOW - timedelta(hours=2), NOW)
+        self.assertEqual(row['rule_versions']['mideast'], gei.RULE_VERSIONS['mideast'])
+        self.assertEqual(row['rule_versions']['taiwan'], 1)
+
+
 class MetricsTests(unittest.TestCase):
     def test_baseline_must_accumulate_before_scoring(self):
         out = gei.regional_metrics(series(6), NOW, fresh=True)
@@ -228,6 +240,26 @@ class FetchTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(state['last_success_at'], 'earlier')
         self.assertEqual(len(state['series']), 14)
         self.assertTrue(all(r['stale'] and r['score'] is not None for r in state['regions'].values()))
+
+
+class RuleVersionTests(unittest.TestCase):
+    def test_widened_region_reaccumulates_others_keep_their_baseline(self):
+        old = series(14)                                   # counted before the Middle East was widened
+        latest = dict(old[-1], window_end=(NOW + timedelta(hours=2)).isoformat(),
+                      region_articles=dict.fromkeys(gei.REGION_RULES, 30),
+                      rule_versions={k: gei.rule_version(k) for k in gei.REGION_RULES})
+        out = gei.regional_metrics(old + [latest], NOW + timedelta(hours=2), fresh=True)
+        self.assertIsNone(out['mideast']['score'])
+        self.assertEqual(out['mideast']['reason'], 'baseline_accumulating')
+        self.assertEqual(out['mideast']['baseline_samples'], 0)
+        self.assertIsNotNone(out['taiwan']['score'])       # unchanged rule: old samples still count
+        self.assertEqual(out['taiwan']['baseline_samples'], 14)
+
+    def test_new_version_samples_form_the_baseline_again(self):
+        rows = [dict(r, rule_versions={k: gei.rule_version(k) for k in gei.REGION_RULES}) for r in series(14)]
+        out = gei.regional_metrics(rows, NOW, fresh=True)
+        self.assertIsNotNone(out['mideast']['score'])
+        self.assertEqual(out['mideast']['baseline_samples'], 13)
 
 
 if __name__ == '__main__':

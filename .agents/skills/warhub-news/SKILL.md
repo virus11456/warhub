@@ -87,3 +87,5 @@ tests/test_news_sampling.py驗證平衡首頁、50筆上限、去重、來源名
 
 2026-10-30 台灣用語（使用者選擇）：機器翻譯標題出現「特朗普」「普京」等大陸譯名。`translations.taiwan_terms` 以固定對照表（TW_TERMS：川普、普丁、澤倫斯基、納坦雅胡、哈米尼、馬克宏、飛彈、航艦、影片、網路等）替換，單獨的「朝鮮」改「北韓」（朝鮮半島、朝鮮戰爭、南北朝鮮不動）。`fetch_data._taiwan_usage` 在 `_translate_titles` 兩條路徑（Groq、Google 備援）結束後套用到 translated／cached 標題，所以快取中的舊譯名下一輪就會修正；original（中文來源）不改。Groq 中文提示也加上台灣用語。新增譯名只改 TW_TERMS 並補測試。驗證：tests/test_translations.py::TaiwanTermsTests。
 
+
+2026-12-01 中東 RSS 查詢與主題：news_sampling `QUERIES['mideast']` 加 Yemen／Houthi／"Saudi Arabia"；`NEWS_TOPICS` 中東加 yemen／saudi／riyadh（houthi 原有）。只影響新聞取樣與標題顯示，不進分數。

@@ -27,13 +27,30 @@ ACTION_GEO_NAME, ACTION_GEO_COUNTRY = 52, 53
 # Actors use CAMEO country codes; ActionGeo uses FIPS 10-4 country codes.
 REGION_RULES = {
     'ukraine': {'actors': {'UKR', 'RUS'}, 'geo': {'UP', 'RS'}},
-    'mideast': {'actors': {'IRN', 'ISR'}, 'geo': {'IR', 'IS'}},
+    # Yemen and Saudi Arabia added 2026-12-01 (Houthi–Saudi front of the Iran war).
+    'mideast': {'actors': {'IRN', 'ISR', 'YEM', 'SAU'}, 'geo': {'IR', 'IS', 'YM', 'SA'}},
     'taiwan': {'actors': {'TWN'}, 'geo': {'TW'}},
     'korea': {'actors': {'PRK'}, 'geo': {'KN'}},
     'southsea': {'actors': set(), 'geo': set(),
                  'place': re.compile(r'south china sea|spratly|scarborough|paracel|second thomas shoal', re.I),
                  'pairs': ({'CHN', 'PHL'}, {'CHN', 'VNM'})},
 }
+
+
+# Bumped when a region's rule widens or narrows. Samples counted under another version measure a different
+# set of events, so they are never that region's baseline; the region re-accumulates (about a day) instead
+# of showing a jump that only reflects the wider definition. Samples without a version are version 1.
+RULE_VERSIONS = {'mideast': 2}
+
+
+def rule_version(key):
+    return RULE_VERSIONS.get(key, 1)
+
+
+def _sample_version(row, key):
+    versions = row.get('rule_versions')
+    value = versions.get(key) if isinstance(versions, dict) else None
+    return value if isinstance(value, int) and not isinstance(value, bool) else 1
 
 
 def batch_stamps(latest, count=BATCHES):
@@ -80,7 +97,8 @@ def count_articles(batches):
 def sample(counts, window_start, window_end):
     return {'window_start': window_start.isoformat(), 'window_end': window_end.isoformat(),
             'total_articles': counts['total_articles'],
-            'region_articles': dict(counts['region_articles'])}
+            'region_articles': dict(counts['region_articles']),
+            'rule_versions': {key: rule_version(key) for key in REGION_RULES}}
 
 
 def _valid_sample(row):
@@ -116,9 +134,11 @@ def regional_metrics(series, now, fresh):
                 for key in REGION_RULES}
     latest_end, latest = valid[-1]
     stale = not fresh or now - latest_end > timedelta(hours=STALE_HOURS)
-    baseline = [(e, r) for e, r in valid[:-1] if latest_end - e <= timedelta(hours=BASELINE_HOURS)]
-    span = (latest_end - baseline[0][0]).total_seconds() / 3600 if baseline else 0
+    window = [(e, r) for e, r in valid[:-1] if latest_end - e <= timedelta(hours=BASELINE_HOURS)]
     for key in REGION_RULES:
+        current = _sample_version(latest, key)
+        baseline = [(e, r) for e, r in window if _sample_version(r, key) == current]
+        span = (latest_end - baseline[0][0]).total_seconds() / 3600 if baseline else 0
         share = latest['region_articles'][key] / latest['total_articles'] * 100
         row = {'provider': 'gdelt_events', 'metric': 'conflict_event_article_share',
                'observed_at': latest['window_end'], 'window_start': latest['window_start'],
