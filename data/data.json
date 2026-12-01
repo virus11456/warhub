@@ -1775,7 +1775,7 @@
       "busyness": null,
       "is_open": false,
       "status": "closed",
-      "usual_now": 0,
+      "usual_now": null,
       "percentage_of_usual": null,
       "spike": false,
       "spike_magnitude": null,
@@ -1970,17 +1970,21 @@
     },
     {
       "name": "Pizzato Pizza",
-      "busyness": 66,
+      "busyness": 100,
       "is_open": true,
-      "status": "spike",
-      "usual_now": 28,
-      "percentage_of_usual": 236,
-      "spike": true,
-      "spike_magnitude": "HIGH",
+      "status": "busy",
+      "usual_now": 61,
+      "percentage_of_usual": 164,
+      "spike": false,
+      "spike_magnitude": null,
       "hourly_24h": [
         {
           "at": "2026-12-01T03:39:37.629943+00:00",
           "v": 66
+        },
+        {
+          "at": "2026-12-01T04:59:33.746704+00:00",
+          "v": 100
         }
       ],
       "usual_week": {
@@ -2170,20 +2174,24 @@
       "address": "2632 N Pershing Dr, Arlington, VA 22201",
       "data_source": "apify",
       "live_text": "Busier than usual",
-      "recorded_at": "2026-12-01T03:39:37.629943+00:00"
+      "recorded_at": "2026-12-01T04:59:33.746704+00:00"
     },
     {
       "name": "Papa Johns Pizza",
       "busyness": 0,
       "is_open": true,
-      "status": "quiet",
-      "usual_now": 29,
-      "percentage_of_usual": 0,
+      "status": "normal",
+      "usual_now": null,
+      "percentage_of_usual": null,
       "spike": false,
       "spike_magnitude": null,
       "hourly_24h": [
         {
           "at": "2026-12-01T03:39:37.629943+00:00",
+          "v": 0
+        },
+        {
+          "at": "2026-12-01T04:59:33.746704+00:00",
           "v": 0
         }
       ],
@@ -2374,21 +2382,25 @@
       "address": "1014 S Glebe Rd, Arlington, VA 22204",
       "data_source": "apify",
       "live_text": "Not busy",
-      "recorded_at": "2026-12-01T03:39:37.629943+00:00"
+      "recorded_at": "2026-12-01T04:59:33.746704+00:00"
     },
     {
       "name": "Domino's Pizza (Pentagon Closest)",
-      "busyness": 0,
+      "busyness": 100,
       "is_open": true,
-      "status": "quiet",
-      "usual_now": 40,
-      "percentage_of_usual": 0,
+      "status": "normal",
+      "usual_now": null,
+      "percentage_of_usual": null,
       "spike": false,
       "spike_magnitude": null,
       "hourly_24h": [
         {
           "at": "2026-12-01T03:39:37.629943+00:00",
           "v": 0
+        },
+        {
+          "at": "2026-12-01T04:59:33.746704+00:00",
+          "v": 100
         }
       ],
       "usual_week": {
@@ -2577,15 +2589,15 @@
       },
       "address": "2602 Columbia Pike, Arlington, VA 22204",
       "data_source": "apify",
-      "live_text": "Less busy than usual",
-      "recorded_at": "2026-12-01T03:39:37.629943+00:00"
+      "live_text": "Busier than usual",
+      "recorded_at": "2026-12-01T04:59:33.746704+00:00"
     },
     {
       "name": "Extreme Pizza",
       "busyness": null,
       "is_open": false,
       "status": "closed",
-      "usual_now": 0,
+      "usual_now": null,
       "percentage_of_usual": null,
       "spike": false,
       "spike_magnitude": null,
@@ -2780,17 +2792,21 @@
     },
     {
       "name": "District Pizza Palace",
-      "busyness": 2,
+      "busyness": 0,
       "is_open": true,
-      "status": "quiet",
-      "usual_now": 54,
-      "percentage_of_usual": 4,
+      "status": "normal",
+      "usual_now": null,
+      "percentage_of_usual": null,
       "spike": false,
       "spike_magnitude": null,
       "hourly_24h": [
         {
           "at": "2026-12-01T03:39:37.629943+00:00",
           "v": 2
+        },
+        {
+          "at": "2026-12-01T04:59:33.746704+00:00",
+          "v": 0
         }
       ],
       "usual_week": {
@@ -2980,34 +2996,27 @@
       "address": "2325 S Eads St, Arlington, VA 22202",
       "data_source": "apify",
       "live_text": "Less busy than usual",
-      "recorded_at": "2026-12-01T03:39:37.629943+00:00"
+      "recorded_at": "2026-12-01T04:59:33.746704+00:00"
     }
   ],
   "pizza_summary": {
     "state": "ok",
-    "level": "spike",
-    "index": 34.0,
+    "level": "busy",
+    "index": null,
     "live_count": 4,
     "total": 6,
     "ready_venues": 0,
-    "busy": [],
-    "spikes": [
+    "busy": [
       "Pizzato Pizza"
     ],
-    "queried_at": "2026-12-01T03:39:37.629943+00:00",
+    "spikes": [],
+    "after_hours": [],
+    "queried_at": "2026-12-01T04:59:33.746704+00:00",
     "feed_live": 0,
     "apify_live": 4
   },
-  "pizza_index": 34.0,
-  "pizza_events": [
-    {
-      "place_name": "Pizzato Pizza",
-      "spike_magnitude": "HIGH",
-      "percentage_of_usual": 236,
-      "at": "2026-12-01T03:39:37.629943+00:00",
-      "minutes_ago": 0
-    }
-  ],
+  "pizza_index": null,
+  "pizza_events": [],
   "polymarket": [
     {
       "id": "0x3a0c86d7d9d3e4e82d533d2b1351b5d3e63577f8e1495e2804b9ae540135a556",
@@ -39124,22 +39133,22 @@
       {
         "name": "Crystal City Sports Pub",
         "live_available": true,
-        "live_busyness": 26,
-        "forecasted": 58,
-        "delta": -32,
+        "live_busyness": 0,
+        "forecasted": 27,
+        "delta": -27,
         "open": true,
         "data_source": "apify",
-        "live_text": "Less busy than usual"
+        "live_text": "Not busy"
       },
       {
         "name": "Freddie's Beach Bar",
         "live_available": true,
-        "live_busyness": 75,
-        "forecasted": 27,
-        "delta": 48,
+        "live_busyness": 10,
+        "forecasted": 26,
+        "delta": -16,
         "open": true,
         "data_source": "apify",
-        "live_text": "Busier than usual"
+        "live_text": "Not busy"
       },
       {
         "name": "Highline RxR",
@@ -39154,9 +39163,9 @@
       {
         "name": "Ireland's Four Courts",
         "live_available": true,
-        "live_busyness": 49,
-        "forecasted": 36,
-        "delta": 13,
+        "live_busyness": 26,
+        "forecasted": 18,
+        "delta": 8,
         "open": true,
         "data_source": "apify",
         "live_text": "Not too busy"
@@ -39164,11 +39173,11 @@
     ],
     "open_count": 3,
     "total": 4,
-    "avg_live_busyness": 50.0,
-    "avg_delta": 9.7,
-    "max_emptiness": 32,
-    "emptiness": 19.2,
-    "overtime_score": 48.0,
+    "avg_live_busyness": 12.0,
+    "avg_delta": -11.7,
+    "max_emptiness": 27,
+    "emptiness": 19.4,
+    "overtime_score": 48.5,
     "source": "apify"
   },
   "popular_times": {
@@ -39359,7 +39368,7 @@
           ]
         },
         "live": null,
-        "recorded_at": "2026-12-01T03:39:37.629943+00:00",
+        "recorded_at": "2026-12-01T04:59:33.746704+00:00",
         "live_text": null,
         "closed": true,
         "source": "apify"
@@ -39549,8 +39558,8 @@
             100
           ]
         },
-        "live": 66,
-        "recorded_at": "2026-12-01T03:39:37.629943+00:00",
+        "live": 100,
+        "recorded_at": "2026-12-01T04:59:33.746704+00:00",
         "live_text": "Busier than usual",
         "closed": false,
         "source": "apify"
@@ -39740,9 +39749,9 @@
             45
           ]
         },
-        "live": 0,
-        "recorded_at": "2026-12-01T03:39:37.629943+00:00",
-        "live_text": "Less busy than usual",
+        "live": 100,
+        "recorded_at": "2026-12-01T04:59:33.746704+00:00",
+        "live_text": "Busier than usual",
         "closed": false,
         "source": "apify"
       },
@@ -39931,8 +39940,8 @@
             77
           ]
         },
-        "live": 2,
-        "recorded_at": "2026-12-01T03:39:37.629943+00:00",
+        "live": 0,
+        "recorded_at": "2026-12-01T04:59:33.746704+00:00",
         "live_text": "Less busy than usual",
         "closed": false,
         "source": "apify"
@@ -40122,16 +40131,16 @@
             89
           ]
         },
-        "live": 75,
-        "recorded_at": "2026-12-01T03:39:37.629943+00:00",
-        "live_text": "Busier than usual",
+        "live": 10,
+        "recorded_at": "2026-12-01T04:59:33.746704+00:00",
+        "live_text": "Not busy",
         "closed": false,
         "source": "apify"
       },
       "Highline RxR": {
         "usual_week": null,
         "live": null,
-        "recorded_at": "2026-12-01T03:39:37.629943+00:00",
+        "recorded_at": "2026-12-01T04:59:33.746704+00:00",
         "live_text": null,
         "closed": true,
         "source": "apify"
@@ -40321,8 +40330,8 @@
             62
           ]
         },
-        "live": 49,
-        "recorded_at": "2026-12-01T03:39:37.629943+00:00",
+        "live": 26,
+        "recorded_at": "2026-12-01T04:59:33.746704+00:00",
         "live_text": "Not too busy",
         "closed": false,
         "source": "apify"
@@ -40513,7 +40522,7 @@
           ]
         },
         "live": 0,
-        "recorded_at": "2026-12-01T03:39:37.629943+00:00",
+        "recorded_at": "2026-12-01T04:59:33.746704+00:00",
         "live_text": "Not busy",
         "closed": false,
         "source": "apify"
@@ -40704,7 +40713,7 @@
           ]
         },
         "live": null,
-        "recorded_at": "2026-12-01T03:39:37.629943+00:00",
+        "recorded_at": "2026-12-01T04:59:33.746704+00:00",
         "live_text": null,
         "closed": true,
         "source": "apify"
@@ -40894,26 +40903,40 @@
             72
           ]
         },
-        "live": 26,
-        "recorded_at": "2026-12-01T03:39:37.629943+00:00",
-        "live_text": "Less busy than usual",
+        "live": 0,
+        "recorded_at": "2026-12-01T04:59:33.746704+00:00",
+        "live_text": "Not busy",
         "closed": false,
         "source": "apify"
       }
     },
     "usage": {
       "month": "2026-12",
-      "runs": 1
+      "runs": 2
     },
-    "fetched_at": "2026-12-01T03:39:37.629943+00:00"
+    "fetched_at": "2026-12-01T04:59:33.746704+00:00",
+    "window": "evening",
+    "hours_refreshed": true
   },
   "venue_hours": {
-    "fetched_at": "2026-10-29T03:57:02.567684+00:00",
+    "fetched_at": "2026-12-01T04:59:33.746704+00:00",
     "timezone": "America/New_York",
     "venues": {
       "We, The Pizza": {
         "kind": "pizza",
         "hours": {
+          "1": [
+            [
+              630,
+              1290
+            ]
+          ],
+          "2": [
+            [
+              630,
+              1290
+            ]
+          ],
           "3": [
             [
               630,
@@ -40943,24 +40966,24 @@
               690,
               1260
             ]
-          ],
-          "1": [
-            [
-              630,
-              1290
-            ]
-          ],
-          "2": [
-            [
-              630,
-              1290
-            ]
           ]
         }
       },
       "Pizzato Pizza": {
         "kind": "pizza",
         "hours": {
+          "1": [
+            [
+              660,
+              1620
+            ]
+          ],
+          "2": [
+            [
+              660,
+              1620
+            ]
+          ],
           "3": [
             [
               660,
@@ -40986,18 +41009,6 @@
             ]
           ],
           "0": [
-            [
-              660,
-              1620
-            ]
-          ],
-          "1": [
-            [
-              660,
-              1620
-            ]
-          ],
-          "2": [
             [
               660,
               1620
@@ -41008,6 +41019,18 @@
       "Domino's Pizza (Pentagon Closest)": {
         "kind": "pizza",
         "hours": {
+          "1": [
+            [
+              600,
+              1440
+            ]
+          ],
+          "2": [
+            [
+              600,
+              1440
+            ]
+          ],
           "3": [
             [
               600,
@@ -41033,18 +41056,6 @@
             ]
           ],
           "0": [
-            [
-              600,
-              1440
-            ]
-          ],
-          "1": [
-            [
-              600,
-              1440
-            ]
-          ],
-          "2": [
             [
               600,
               1440
@@ -41055,6 +41066,18 @@
       "District Pizza Palace": {
         "kind": "pizza",
         "hours": {
+          "1": [
+            [
+              660,
+              1440
+            ]
+          ],
+          "2": [
+            [
+              660,
+              1440
+            ]
+          ],
           "3": [
             [
               660,
@@ -41080,18 +41103,6 @@
             ]
           ],
           "0": [
-            [
-              660,
-              1440
-            ]
-          ],
-          "1": [
-            [
-              660,
-              1440
-            ]
-          ],
-          "2": [
             [
               660,
               1440
@@ -41102,6 +41113,18 @@
       "Freddie's Beach Bar": {
         "kind": "bar",
         "hours": {
+          "1": [
+            [
+              960,
+              1560
+            ]
+          ],
+          "2": [
+            [
+              960,
+              1560
+            ]
+          ],
           "3": [
             [
               960,
@@ -41131,24 +41154,24 @@
               660,
               1560
             ]
-          ],
-          "1": [
-            [
-              960,
-              1560
-            ]
-          ],
-          "2": [
-            [
-              960,
-              1560
-            ]
           ]
         }
       },
       "Highline RxR": {
         "kind": "bar",
         "hours": {
+          "1": [
+            [
+              900,
+              1320
+            ]
+          ],
+          "2": [
+            [
+              900,
+              1320
+            ]
+          ],
           "3": [
             [
               900,
@@ -41178,27 +41201,27 @@
               750,
               1230
             ]
-          ],
-          "1": [
-            [
-              900,
-              1320
-            ]
-          ],
-          "2": [
-            [
-              900,
-              1320
-            ]
           ]
         }
       },
       "Ireland's Four Courts": {
         "kind": "bar",
         "hours": {
-          "3": [
+          "1": [
             [
               840,
+              1500
+            ]
+          ],
+          "2": [
+            [
+              840,
+              1560
+            ]
+          ],
+          "3": [
+            [
+              690,
               1560
             ]
           ],
@@ -41210,7 +41233,7 @@
           ],
           "5": [
             [
-              690,
+              540,
               1560
             ]
           ],
@@ -41223,18 +41246,6 @@
           "0": [
             [
               540,
-              1440
-            ]
-          ],
-          "1": [
-            [
-              840,
-              1500
-            ]
-          ],
-          "2": [
-            [
-              840,
               1500
             ]
           ]
@@ -41243,6 +41254,18 @@
       "Papa Johns Pizza": {
         "kind": "pizza",
         "hours": {
+          "1": [
+            [
+              600,
+              1440
+            ]
+          ],
+          "2": [
+            [
+              600,
+              1440
+            ]
+          ],
           "3": [
             [
               600,
@@ -41268,18 +41291,6 @@
             ]
           ],
           "0": [
-            [
-              600,
-              1440
-            ]
-          ],
-          "1": [
-            [
-              600,
-              1440
-            ]
-          ],
-          "2": [
             [
               600,
               1440
@@ -41290,6 +41301,12 @@
       "Extreme Pizza": {
         "kind": "pizza",
         "hours": {
+          "2": [
+            [
+              660,
+              1320
+            ]
+          ],
           "3": [
             [
               660,
@@ -41321,12 +41338,6 @@
             ]
           ],
           "1": [
-            [
-              660,
-              1320
-            ]
-          ],
-          "2": [
             [
               660,
               1320
@@ -41337,6 +41348,18 @@
       "Crystal City Sports Pub": {
         "kind": "bar",
         "hours": {
+          "1": [
+            [
+              480,
+              1560
+            ]
+          ],
+          "2": [
+            [
+              480,
+              1560
+            ]
+          ],
           "3": [
             [
               480,
@@ -41362,18 +41385,6 @@
             ]
           ],
           "0": [
-            [
-              480,
-              1560
-            ]
-          ],
-          "1": [
-            [
-              480,
-              1560
-            ]
-          ],
-          "2": [
             [
               480,
               1560
@@ -47011,6 +47022,9 @@
         "cde273581399382baf070aa308d9f34cc3f9f5e52d79108d56d3358b8e55acac": true,
         "93904c1d1cddd51347c917a536caa16bf08fd38c60ade385b934cd7e97b4a398": true
       }
-    }
-  }
+    },
+    "pizza_pending": null,
+    "pizza_alerted": null
+  },
+  "pizza_updated_at": "2026-12-01T05:00:08.881071+00:00"
 }
