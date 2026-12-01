@@ -256,7 +256,7 @@ if(mode==='valid'){
  // Hot-war marker: only regions in HOT_WARS get it, in the ranking and on the region card; the score is untouched.
  assert.deepEqual([...d.querySelectorAll('#hb-rank .hb-row')].map(a=>!!a.querySelector('.war-tag')),[true,false]);
  assert.match(d.querySelector('#hb-rank .war-tag').getAttribute('title'),/最後核對 \d{4}-\d{2}-\d{2}/);
- assert.ok(d.querySelector('.rc[data-region="ukraine"] .rc-name .war-tag'));
+ assert.ok(d.querySelector('.rc[data-region="ukraine"] .rc-sub .war-tag'));
  assert.ok(!d.querySelector('.rc[data-region="taiwan"] .war-tag'));
  assert.match(d.getElementById('hb-rank-note').textContent,/熱戰＝已在實際交戰/);
  assert.doesNotMatch(d.getElementById('hb-rank-note').textContent,/停火中/,'ceasefire note only when such a region is ranked');
