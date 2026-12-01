@@ -118,3 +118,5 @@ Kalshi後續本機工作：refresh已實作跨輪冷卻及原時間保留、獨�
 
 2026-12-01 披薩人流異常通知（使用者選擇，只送站長）：舊的「EXTREME 披薩爆量」通知被 `score.experimental is False` 擋住，WPI 一直是實驗版所以從沒發過，已移除。新的 `alerts.pizza_surge`：有即時值的店中兩家以上 busy／spike，或任一家 EXTREME，且連續兩輪成立才送（`_notify.pizza_pending {since, shops}`），回落取消；整輪沒有任何即時值（如全部打烊或 Apify 失敗）不取消也不確認。送達才記 `_notify.pizza_alerted`，`PIZZA_SURGE_COOLDOWN_HOURS`（預設 6）內不重複；送達失敗保留待確認下輪重送。只送 TELEGRAM_CHAT_ID，不送頻道、不送 Discord；沿用 `ALERT_PIZZA` 開關（GitHub Variables 設 false 可關）。訊息列出每家現在／平常／比例與附近酒吧比平常多少，並註明人流不是軍事行動證據。驗證：tests/test_pizza_surge.py。
 
+2026-12-01 排程新增 `pizza-live.yml`（每小時，只更新披薩人流；詳見 warhub-activity）。Update data 仍每 2 小時、110 分鐘守門員不變；NOTAC 每日 90 請求上限等其他來源不受影響。SerpApi（venue-hours.yml）已停用。
+

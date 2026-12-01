@@ -14,6 +14,10 @@ on:
         description: '印出第一家店的完整熱門時段欄位'
         type: boolean
         default: false
+      hours:
+        description: '同時抓店家詳細資料，印出營業時間欄位並和已存的 SerpApi 營業時間對照'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -30,4 +34,4 @@ jobs:
       - name: Probe (read-only)
         env:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
-        run: python scripts/apify_probe.py "${{ inputs.actor }}" ${{ inputs.raw && '--raw' || '' }}
+        run: python scripts/apify_probe.py "${{ inputs.actor }}" ${{ inputs.raw && '--raw' || '' }} ${{ inputs.hours && '--hours' || '' }}

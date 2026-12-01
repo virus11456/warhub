@@ -1,39 +1,25 @@
-"""Google Maps opening hours for the Pentagon-area pizza shops and bars (SerpApi, run by hand).
+"""Google Maps opening hours for the Pentagon-area pizza shops and bars.
 
-Google no longer shows Popular Times to signed-out clients (SerpApi included), but opening
-hours are still public. One run costs one SerpApi search per venue (10 in total); the
-scheduled update never calls SerpApi and only copies the stored file into data.json.
-The page decides "open now" from these hours in Washington time.
+Since 2026-12-01 the hours come from the same Apify run that reads popular times (place details are
+requested about once a month, see fetch_data.fetch_popular_times); SerpApi is no longer used.
+The page decides "open now" from these hours in Washington time, and the collector skips the paid
+Apify run while every venue is closed.
 
 data/venue_hours.json:
-  fetched_at: when this script ran
+  fetched_at: when the hours were last refreshed; source: where they came from
   venues: display name → kind, Google title/address/place_id, hours {'0'(Sunday)…'6': [[start, end] minutes]},
-          raw (Google's text per weekday); end > 1440 means the shift runs past midnight
-  errors: display name → why the venue was not stored (no match, wrong branch, request failed)
+          raw (Google's text per weekday); end > 1440 means the shift runs past midnight;
+          permanently_closed / temporarily_closed when Google says so
+  errors: display name → why the last refresh could not read that venue (its previous hours are kept)
 """
-import argparse
 import json
-import os
 import re
-import urllib.parse
-import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
 HOURS_FILE = Path(__file__).resolve().parent.parent / "data" / "venue_hours.json"
-SERPAPI = "https://serpapi.com/search.json"
 DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
 _TIME = re.compile(r"(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?", re.I)
-
-
-def venues():
-    from fetch_data import PENTAGON_BARS
-    from pizza_traffic import PIZZA_VENUES
-    out = [{"name": n, "kind": "pizza", "query": f"{v['name']}, {v['address']}", "address": v["address"]}
-           for n, v in PIZZA_VENUES.items()]
-    out += [{"name": b["name"], "kind": "bar", "query": f"{b['name']}, {b['address']}", "address": b["address"]}
-            for b in PENTAGON_BARS]
-    return out
 
 
 def parse_range(text):
@@ -70,7 +56,7 @@ def parse_range(text):
 
 
 def parse_hours(rows):
-    """SerpApi hours ([{'monday': '…'}, …] or {'monday': '…'}) → {'0'…'6': ranges}; None if a day is unreadable or missing."""
+    """Google hours ([{'monday': '…'}, …] or {'Monday': '…'}) → {'0'…'6': ranges}; None if a day is unreadable or missing."""
     days = {}
     for row in ([rows] if isinstance(rows, dict) else rows or []):
         if not isinstance(row, dict):
@@ -82,36 +68,6 @@ def parse_hours(rows):
                     return None
                 days[str(DAYS.index(day.lower()))] = parsed
     return days if len(days) == 7 else None
-
-
-def same_branch(expected_address, returned_address):
-    """Same street and a house number within 30 (Google lists We, The Pizza at 2110 for our 2100)."""
-    pat = r"\s*(\d+)\s+(?:[NSEW]\s+)?(\w+)"
-    m, g = re.match(pat, expected_address or ""), re.match(pat, returned_address or "")
-    return bool(m and g) and m.group(2).lower() == g.group(2).lower() and abs(int(m.group(1)) - int(g.group(1))) <= 30
-
-
-def lookup(key, venue):
-    params = {"engine": "google_maps", "type": "search", "q": venue["query"], "hl": "en", "gl": "us", "api_key": key}
-    with urllib.request.urlopen(SERPAPI + "?" + urllib.parse.urlencode(params), timeout=90) as resp:
-        data = json.loads(resp.read())
-    if data.get("error"):
-        return {"error": str(data["error"])[:200]}
-    candidates = [data["place_results"]] if data.get("place_results") else data.get("local_results") or []
-    place = next((p for p in candidates if isinstance(p, dict) and same_branch(venue["address"], p.get("address"))), None)
-    if place is None:
-        found = candidates[0].get("address") if candidates and isinstance(candidates[0], dict) else None
-        return {"error": f"different branch: {found}" if found else "no place found"}
-    base = {"kind": venue["kind"], "title": place.get("title"), "address": place.get("address"),
-            "place_id": place.get("place_id"), "gps": place.get("gps_coordinates")}
-    if re.search(r"permanently closed", str(place.get("open_state") or ""), re.I):
-        return {**base, "permanently_closed": True, "hours": {str(d): [] for d in range(7)}, "raw": {}}
-    rows = place.get("hours") or place.get("operating_hours")
-    hours = parse_hours(rows)
-    if hours is None:
-        return {"error": "opening hours missing or unreadable"}
-    raw = rows if isinstance(rows, dict) else {k: v for row in rows if isinstance(row, dict) for k, v in row.items()}
-    return {**base, "hours": hours, "raw": raw}
 
 
 def open_at(hours, when):
@@ -140,38 +96,47 @@ def load(path=None):
         return {}
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--dry-run", action="store_true", help="list venues and the search cost only")
-    ap.add_argument("--only", nargs="*", help="display names to refresh (default: all)")
-    args = ap.parse_args()
-    targets = [v for v in venues() if not args.only or v["name"] in args.only]
-    print(f"{len(targets)} venues, {len(targets)} SerpApi searches")
-    if args.dry_run:
-        for v in targets:
-            print(f"  {v['kind']:5} {v['name']}")
-        return
-    key = os.environ.get("SERPAPI_API_KEY", "").strip()
-    if not key:
-        raise SystemExit("SERPAPI_API_KEY is not set")
-    store = load()
-    store.setdefault("venues", {})
-    errors = {n: e for n, e in (store.get("errors") or {}).items() if n not in {v["name"] for v in targets}}
-    for v in targets:
-        try:
-            result = lookup(key, v)
-        except Exception as e:  # keep the other venues; never print the request URL (it holds the key)
-            result = {"error": f"request failed: {type(e).__name__}"}
-        if "error" in result:
-            errors[v["name"]] = result["error"]
-            print(f"  ✗ {v['name']}: {result['error']}")
+def all_closed(store, when):
+    """True only when every stored, not permanently closed venue is known to be closed at `when`.
+    A venue with missing or unreadable hours counts as possibly open, so the run is not skipped."""
+    venues = [v for v in (store.get("venues") or {}).values() if isinstance(v, dict) and not v.get("permanently_closed")]
+    return bool(venues) and all(open_at(v.get("hours"), when) is False for v in venues)
+
+
+def apply_apify_hours(store, items, names_by_place_id, now):
+    """Update stored hours from Apify place details (openingHours {'Monday': '10 AM–12 AM', …},
+    permanentlyClosed, temporarilyClosed). A venue Apify did not return, or whose hours cannot be read,
+    keeps its previous hours and gets an error note; nothing is guessed."""
+    venues = store.setdefault("venues", {})
+    errors, seen = {}, set()
+    for item in items or []:
+        if not isinstance(item, dict):
+            continue
+        name = names_by_place_id.get(item.get("placeId") or item.get("place_id"))
+        if not name:
+            continue
+        seen.add(name)
+        entry = dict(venues.get(name) or {})
+        if item.get("permanentlyClosed") is True:
+            entry.update(permanently_closed=True, hours={str(d): [] for d in range(7)}, raw={})
         else:
-            store["venues"][v["name"]] = result
-            print(f"  ✓ {v['name']}")
-    store.update({"fetched_at": datetime.now(timezone.utc).isoformat(), "source": "Google Maps via SerpApi",
-                  "errors": errors})
-    HOURS_FILE.write_text(json.dumps(store, ensure_ascii=False, indent=2) + "\n")
+            rows = item.get("openingHours")
+            hours = parse_hours({str(k).lower(): v for k, v in rows.items()} if isinstance(rows, dict) else rows)
+            if hours is None:
+                errors[name] = "opening hours missing or unreadable"
+                continue
+            entry.update(hours=hours, raw=rows if isinstance(rows, dict) else {})
+            entry.pop("permanently_closed", None)
+            if item.get("temporarilyClosed") is True:
+                entry["temporarily_closed"] = True
+            else:
+                entry.pop("temporarily_closed", None)
+        venues[name] = entry
+    for name in set(names_by_place_id.values()) - seen:
+        errors[name] = "not returned by Apify"
+    store.update(fetched_at=now.isoformat(), source="Google Maps via Apify", errors=errors)
+    return store
 
 
-if __name__ == "__main__":
-    main()
+def save(store, path=None):
+    Path(path or HOURS_FILE).write_text(json.dumps(store, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

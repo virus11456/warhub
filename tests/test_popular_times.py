@@ -75,6 +75,41 @@ class ConversionTests(unittest.TestCase):
         self.assertTrue(reading['available']); self.assertEqual(reading['open_count'], 1)
 
 
+    def test_live_after_closing_is_kept_and_flagged_after_the_grace_period(self):
+        items = [{'placeId': 'b', 'popularTimes': week(), 'popularTimesLivePercent': 40, 'popularTimesLiveText': 'Busy'}]
+        hours = {'We, The Pizza': {'hours': CLOSED_BY_NOW}}
+        soon = pt.apify_entries(items, {'b': 'We, The Pizza'}, NOW, hours)['We, The Pizza']   # 25 min after closing
+        self.assertEqual(soon['live'], 40); self.assertFalse(soon['closed'])
+        self.assertTrue(soon['past_closing']); self.assertNotIn('after_hours', soon)
+        later = NOW + timedelta(hours=1)
+        e = pt.apify_entries(items, {'b': 'We, The Pizza'}, later, hours)
+        self.assertTrue(e['We, The Pizza']['after_hours'])
+        shops = pt.build_shops({}, {}, [], later, False, e)
+        s = next(x for x in shops if x['name'] == 'We, The Pizza')
+        self.assertEqual((s['status'], s['is_open'], s['after_hours']), ('after_hours', True, True))
+        summary = pt.summarize(shops, {}, False, later)
+        self.assertEqual((summary['level'], summary['after_hours']), ('busy', ['We, The Pizza']))
+        import alerts
+        self.assertEqual([x['name'] for x in alerts.pizza_hot_shops(shops)], ['We, The Pizza'])
+        self.assertIn('已過營業時間', alerts.build_pizza_alert([s], {}))
+
+    def test_interval_follows_washington_time_and_closures(self):
+        open_all = {'venues': {'A': {'hours': ALL_DAY}}}
+        self.assertEqual(f.apify_interval(NOW, open_all), (f.APIFY_EVENING_INTERVAL, 'evening'))          # 21:55
+        self.assertEqual(f.apify_interval(datetime(2026, 12, 1, 19, tzinfo=timezone.utc), open_all)[1], 'daytime')  # 14:00
+        self.assertEqual(f.apify_interval(datetime(2026, 12, 1, 8, tzinfo=timezone.utc), open_all)[1], 'evening')   # 03:00
+        closed = {'venues': {'A': {'hours': CLOSED_BY_NOW}}}
+        self.assertEqual(f.apify_interval(datetime(2026, 12, 1, 11, tzinfo=timezone.utc), closed),
+                         (f.APIFY_CLOSED_INTERVAL, 'all_closed'))                                           # 06:00
+        self.assertLess(f.APIFY_EVENING_INTERVAL, timedelta(hours=1))   # the hourly quick update is never skipped by spacing
+
+    def test_hours_refresh_due_monthly_or_when_not_from_apify(self):
+        fresh = {'source': 'Google Maps via Apify', 'fetched_at': (NOW - timedelta(days=3)).isoformat()}
+        self.assertFalse(f.venue_hours_due(fresh, NOW))
+        self.assertTrue(f.venue_hours_due({**fresh, 'fetched_at': (NOW - timedelta(days=31)).isoformat()}, NOW))
+        self.assertTrue(f.venue_hours_due({**fresh, 'source': 'Google Maps via SerpApi'}, NOW))
+        self.assertTrue(f.venue_hours_due({}, NOW))
+
 class Resp:
     def __init__(self, status, body): self.status, self.body = status, body
     async def __aenter__(self): return self
@@ -101,6 +136,7 @@ class BudgetTests(unittest.IsolatedAsyncioTestCase):
         recent = {'popular_times': {'fetched_at': datetime.now(timezone.utc).isoformat(), 'entries': {'x': {}}}}
         r = await f.fetch_popular_times(s, recent)
         self.assertEqual((r['skipped'], r['entries']), ('interval', {'x': {}}))
+        self.assertIn(r['window'], ('evening', 'daytime', 'all_closed'))
         month = datetime.now(timezone.utc).strftime('%Y-%m')
         capped = {'popular_times': {'usage': {'month': month, 'runs': f.APIFY_MONTHLY_RUNS}}}
         self.assertEqual((await f.fetch_popular_times(s, capped))['skipped'], 'monthly_cap')
@@ -114,6 +150,76 @@ class BudgetTests(unittest.IsolatedAsyncioTestCase):
             r = await f.fetch_popular_times(Session(status=402), {})
         self.assertEqual(r['error'], 'http_402')
         self.assertNotIn('apify_api_SECRET', ''.join(logs.output))
+
+
+
+class HoursRefreshTests(unittest.IsolatedAsyncioTestCase):
+    async def test_monthly_run_asks_for_details_and_saves_hours(self):
+        import tempfile, json
+        days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'venue_hours.json'
+            path.write_text(json.dumps({'source': 'Google Maps via SerpApi', 'venues': {
+                'Pizzato Pizza': {'place_id': 'a', 'kind': 'pizza', 'hours': ALL_DAY}}}))
+            body = [{'placeId': 'a', 'popularTimes': week(), 'popularTimesLivePercent': 30,
+                     'openingHours': {x: '11 AM–3 AM' for x in days}}]
+            sent = {}
+            class S(Session):
+                def post(self, url, **kw):
+                    sent.update(kw.get('json') or {}); return super().post(url, **kw)
+            with patch.dict('os.environ', {'APIFY_TOKEN': 'apify_api_SECRET'}), patch.object(vh, 'HOURS_FILE', path):
+                r = await f.fetch_popular_times(S(body=body), {})
+            self.assertTrue(sent['placeDetails'])
+            self.assertTrue(r['hours_refreshed'])
+            saved = json.loads(path.read_text())
+            self.assertEqual((saved['source'], saved['venues']['Pizzato Pizza']['hours']['1']),
+                             ('Google Maps via Apify', [[660, 1620]]))
+
+
+class PizzaMergeTests(unittest.TestCase):
+    def test_applies_pizza_fields_only_and_never_older_readings(self):
+        import tempfile, json, pizza_merge as pm
+        with tempfile.TemporaryDirectory() as d:
+            data, hours, state = Path(d) / 'data.json', Path(d) / 'hours.json', Path(d) / 'state.json'
+            mine = {'updated_at': 'A', 'score': {'x': 1}, 'pizza': ['new'], 'popular_times': {'fetched_at': '2026-12-01T03:00:00+00:00'},
+                    '_notify': {'pizza_pending': {'since': 'p'}, 'bucket': 1}}
+            data.write_text(json.dumps(mine)); hours.write_text('{"source": "apify"}')
+            with patch.object(pm, 'DATA', data), patch.object(pm, 'HOURS', hours):
+                pm.save(state)
+                data.write_text(json.dumps({'updated_at': 'B', 'score': {'x': 2}, 'pizza': ['old'],
+                                            'popular_times': {'fetched_at': '2026-12-01T02:00:00+00:00'}, '_notify': {'bucket': 7}}))
+                pm.apply(state)
+                out = json.loads(data.read_text())
+                self.assertEqual((out['updated_at'], out['score'], out['pizza']), ('B', {'x': 2}, ['new']))
+                self.assertEqual(out['_notify'], {'bucket': 7, 'pizza_pending': {'since': 'p'}, 'pizza_alerted': None,
+                                                  'telegram_retry_at': None})
+                data.write_text(json.dumps({'pizza': ['newer'], 'popular_times': {'fetched_at': '2026-12-01T04:00:00+00:00'}}))
+                pm.apply(state)
+                self.assertEqual(json.loads(data.read_text())['pizza'], ['newer'])
+
+class QuickUpdateTests(unittest.IsolatedAsyncioTestCase):
+    async def test_quick_update_writes_only_after_a_new_run_and_keeps_the_rest(self):
+        import tempfile, json
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'data.json'
+            before = {'updated_at': '2026-12-01T02:23:00+00:00', 'score': {'combined_score': 30}, 'pizza': [],
+                      'popular_times': {'fetched_at': '2026-12-01T02:00:00+00:00', 'entries': {}}}
+            path.write_text(json.dumps(before))
+            async def skipped(session, previous): return {**previous['popular_times'], 'skipped': 'interval'}
+            with patch.object(f, 'DATA_FILE', path), patch.object(f, 'fetch_popular_times', skipped):
+                self.assertFalse(await f.pizza_quick_update())
+            self.assertEqual(json.loads(path.read_text()), before)
+            entry = pt.apify_entries([{'placeId': 'a', 'popularTimes': week(20), 'popularTimesLivePercent': 60}],
+                                     {'a': 'District Pizza Palace'}, datetime.now(timezone.utc), {'District Pizza Palace': {'hours': ALL_DAY}})
+            async def ran(session, previous):
+                return {'entries': entry, 'usage': {}, 'fetched_at': datetime.now(timezone.utc).isoformat(), 'window': 'evening'}
+            with patch.object(f, 'DATA_FILE', path), patch.object(f, 'fetch_popular_times', ran), \
+                    patch.dict('os.environ', {'WARHUB_NO_NOTIFY': '1'}):
+                self.assertTrue(await f.pizza_quick_update())
+            after = json.loads(path.read_text())
+            self.assertEqual((after['updated_at'], after['score']), (before['updated_at'], before['score']))
+            self.assertEqual(next(x for x in after['pizza'] if x['name'] == 'District Pizza Palace')['busyness'], 60)
+            self.assertIn('pizza_updated_at', after); self.assertEqual(after['popular_times']['window'], 'evening')
 
 
 if __name__ == '__main__':

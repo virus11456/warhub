@@ -54,11 +54,33 @@ def popular_fields(item, prefix=""):
     return out
 
 
+HOURS_WORDS = ("hour", "open", "closed", "business_status", "permanent", "temporar")
+
+
+def hours_fields(item, prefix=""):
+    """Keys that look like opening hours / business status, values shown in full (short JSON)."""
+    out = {}
+    for k, v in (item.items() if isinstance(item, dict) else []):
+        key = f"{prefix}{k}"
+        if any(w in k.lower() for w in HOURS_WORDS) and "popular" not in k.lower():
+            out[key] = json.dumps(v, ensure_ascii=False)[:400]
+        elif isinstance(v, dict) and len(prefix) < 40:
+            out.update(hours_fields(v, key + "."))
+    return out
+
+
+def stored_hours():
+    data = json.loads((ROOT / "data" / "venue_hours.json").read_text(encoding="utf-8"))
+    return {v.get("place_id"): (name, v.get("hours")) for name, v in (data.get("venues") or {}).items()}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("actor", choices=sorted(ACTORS))
     ap.add_argument("--timeout", type=int, default=240)
     ap.add_argument("--raw", action="store_true", help="also print the first item's popular-times fields in full")
+    ap.add_argument("--hours", action="store_true", help="request place details and print opening-hours fields "
+                    "next to the hours stored from SerpApi (data/venue_hours.json)")
     args = ap.parse_args()
     token = os.environ.get("APIFY_TOKEN", "").strip()
     if not token:
@@ -66,8 +88,11 @@ def main():
     places = venues()
     actor, build = ACTORS[args.actor]
     print(f"actor {actor}: {len(places)} venues")
+    payload = build(list(places))
+    if args.hours:
+        payload.update(placeDetails=True) if args.actor == "scraperlink" else payload.update(scrapePlaceDetailPage=True)
     try:
-        items = run(actor, build(list(places)), token, args.timeout)
+        items = run(actor, payload, token, args.timeout)
     except urllib.error.HTTPError as e:
         body = e.read().decode(errors="replace")[:300].replace(token, "***")
         sys.exit(f"HTTP {e.code}: {body}")
@@ -84,6 +109,21 @@ def main():
         print(f"\n[{kind}] {name}  usual={'yes' if has_usual else 'no'}  live={'yes' if has_live else 'no'}")
         for k, v in sorted(fields.items()):
             print(f"    {k}: {v}")
+    if args.hours:
+        stored = stored_hours()
+        got = 0
+        for item in items:
+            pid = item.get("placeId") or item.get("place_id") or ""
+            name, saved = stored.get(pid, (item.get("title") or "?", None))
+            fields = hours_fields(item)
+            got += bool(fields)
+            print(f"\nHOURS {name}: {len(fields)} field(s)")
+            for k, v in sorted(fields.items()):
+                print(f"    {k}: {v}")
+            print(f"    stored (SerpApi): {json.dumps(saved, ensure_ascii=False)[:300]}")
+        print(f"\nHOURS SUMMARY: hours-like fields for {got}/{len(items)} items")
+        if items:
+            print("ALL KEYS (first item):", sorted(items[0].keys()))
     if args.raw and items:
         first = next((i for i in items if i.get("popularTimes")), items[0])
         print("\nRAW", json.dumps({k: v for k, v in first.items() if "popular" in k.lower() or k in ("placeId", "title", "openingHours", "timezone")}, ensure_ascii=False)[:6000])
