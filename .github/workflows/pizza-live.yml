@@ -1,13 +1,18 @@
 name: Pizza quick update
 
-# 每小時一次的披薩／酒吧人流快速更新（只跑 Apify 人流，不重跑其他資料）。
-# 是否真的付費抓取由 fetch_data.apify_interval 決定：華府 17:00–04:00 約每小時、白天約每 3 小時、
-# 全部打烊時約每 2.5 小時；沒抓就不提交。與 Update data 共用 concurrency，避免同時寫 data.json。
+# 披薩／酒吧人流快速更新（只跑 Apify 人流，不重跑其他資料）。是否真的付費抓取由 fetch_data.apify_interval
+# 決定：華府 17:00–04:00 約每小時、白天約每 3 小時、全部打烊時約每 2.5 小時；沒抓就不提交。
+# 觸發：GitHub 排程不可靠，主要由 Update data 結束時以 relay_minutes 啟動「接力」：每 55 分鐘跑一次，
+# 直到下一輪 Update data 開新的接力（同組 cancel-in-progress 取消舊的）。cron 只是備援的單次執行。
 on:
   schedule:
     - cron: '53 * * * *'
   workflow_dispatch:
     inputs:
+      relay_minutes:
+        description: '接力分鐘數：0＝只跑一次；>0＝每 55 分鐘再跑，直到這段時間結束'
+        type: number
+        default: 0
       quiet:
         description: '不發送披薩異常通知'
         type: boolean
@@ -17,13 +22,13 @@ permissions:
   contents: write
 
 concurrency:
-  group: update-data
-  cancel-in-progress: false
+  group: pizza-live-${{ (inputs.relay_minutes || 0) > 0 && 'relay' || 'single' }}
+  cancel-in-progress: ${{ (inputs.relay_minutes || 0) > 0 }}
 
 jobs:
   pizza:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,7 +37,7 @@ jobs:
           cache: pip
           cache-dependency-path: scripts/requirements.txt
       - run: pip install -r scripts/requirements.txt
-      - name: Pizza quick update
+      - name: Pizza quick update (once, or as a relay)
         env:
           WARHUB_COLLECTION_MODE: pizza
           WARHUB_NO_NOTIFY: ${{ inputs.quiet && '1' || '0' }}
@@ -40,22 +45,31 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           ALERT_PIZZA: ${{ vars.ALERT_PIZZA }}
-        run: python scripts/fetch_data.py
-      - name: Commit pizza fields only
+          RELAY_MINUTES: ${{ inputs.relay_minutes || 0 }}
         run: |
-          if git diff --quiet -- data/; then echo "no new pizza reading"; exit 0; fi
           git config user.name  "warhub-bot"
           git config user.email "localhost20000@gmail.com"
-          python scripts/pizza_merge.py save --state /tmp/pizza-state.json
-          for i in 1 2 3 4 5; do
-            git fetch origin main
-            git reset --hard origin/main
-            # Apply only the pizza fields onto the newest snapshot so a full run's data is never rolled back.
-            python scripts/pizza_merge.py apply --state /tmp/pizza-state.json
-            git add data/data.json data/venue_hours.json
-            if git diff --staged --quiet; then echo "nothing to commit"; exit 0; fi
-            git commit -m "data: pizza update $(date -u +'%Y-%m-%dT%H:%MZ')"
-            if git push origin HEAD:main; then exit 0; fi
-            sleep $(( (RANDOM % 4) + 2 ))
+          end=$(( $(date +%s) + ${RELAY_MINUTES%.*} * 60 ))
+          while :; do
+            started=$(date +%s)
+            git fetch -q origin main && git reset -q --hard origin/main
+            python scripts/fetch_data.py || echo "pizza update failed this round"
+            if ! git diff --quiet -- data/; then
+              python scripts/pizza_merge.py save --state /tmp/pizza-state.json
+              for i in 1 2 3 4 5; do
+                git fetch -q origin main && git reset -q --hard origin/main
+                # Only the pizza fields go onto the newest snapshot, so a full run's data is never rolled back.
+                python scripts/pizza_merge.py apply --state /tmp/pizza-state.json
+                git add data/data.json data/venue_hours.json
+                if git diff --staged --quiet; then break; fi
+                git commit -q -m "data: pizza update $(date -u +'%Y-%m-%dT%H:%MZ')"
+                if git push -q origin HEAD:main; then echo "pushed pizza update"; break; fi
+                sleep $(( (RANDOM % 4) + 2 ))
+              done
+            else
+              echo "no new pizza reading"
+            fi
+            next=$(( started + 55 * 60 ))
+            if [ $(( next + 5 * 60 )) -gt "$end" ]; then break; fi
+            wait_s=$(( next - $(date +%s) )); if [ "$wait_s" -gt 0 ]; then sleep "$wait_s"; fi
           done
-          echo "pizza update publication failed"; exit 1
