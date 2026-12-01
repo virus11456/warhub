@@ -1898,7 +1898,64 @@ async def fetch_pizza_feed(session) -> dict:
         return {}
 
 
-async def fetch_pizza(session: aiohttp.ClientSession, previous_shops) -> dict:
+APIFY_ACTOR = "scraperlink~google-maps-scraper"
+APIFY_MIN_INTERVAL = timedelta(minutes=75)   # extra manual runs reuse the last answer
+APIFY_MONTHLY_RUNS = 450                     # ≈ $3.4 of the $5 free credit at $0.0075 per run of 10 venues
+
+
+async def fetch_popular_times(session: aiohttp.ClientSession, previous: dict) -> dict:
+    """
+    Google popular times for all 10 venues (6 pizza shops + 4 bars) in one Apify run (scraperlink actor,
+    place IDs from data/venue_hours.json). Returns {"entries": {display name: feed-style entry}, "usage": …}.
+    Budget: at most one paid run per 75 minutes and APIFY_MONTHLY_RUNS per UTC month; a skipped or failed
+    run reuses the previous entries, whose live values then age out after 90 minutes (FEED_MAX_AGE).
+    """
+    from pizza_traffic import apify_entries
+    from venue_hours import load as load_hours
+    now = datetime.now(timezone.utc)
+    prev = (previous or {}).get("popular_times") or {}
+    usage = dict(prev.get("usage") or {})
+    month = now.strftime("%Y-%m")
+    if usage.get("month") != month:
+        usage = {"month": month, "runs": 0}
+    reuse = {"entries": prev.get("entries") or {}, "usage": usage, "fetched_at": prev.get("fetched_at")}
+    token = os.environ.get("APIFY_TOKEN", "").strip()
+    if not token:
+        return {**reuse, "skipped": "no_token"}
+    try:
+        last = datetime.fromisoformat(str(prev.get("fetched_at")).replace("Z", "+00:00"))
+    except ValueError:
+        last = None
+    if last and last.tzinfo and now - last < APIFY_MIN_INTERVAL:
+        return {**reuse, "skipped": "interval"}
+    if usage.get("runs", 0) >= APIFY_MONTHLY_RUNS:
+        log.warning(f"Apify monthly cap reached ({usage['runs']} runs in {month}); reusing last popular times")
+        return {**reuse, "skipped": "monthly_cap"}
+    stored = (load_hours().get("venues") or {})
+    names = {v["place_id"]: n for n, v in stored.items() if isinstance(v, dict) and v.get("place_id") and not v.get("permanently_closed")}
+    if not names:
+        return {**reuse, "skipped": "no_place_ids"}
+    body = {"placeIds": list(names), "popularTimes": True, "placeDetails": False, "maxReviews": 0, "maxImages": 0, "hl": "en"}
+    usage["runs"] = usage.get("runs", 0) + 1   # counted before the call: a timed-out run may still be billed
+    try:
+        async with session.post(f"https://api.apify.com/v2/acts/{APIFY_ACTOR}/run-sync-get-dataset-items?timeout=150",
+                                json=body, headers={"Authorization": f"Bearer {token}"},
+                                timeout=aiohttp.ClientTimeout(total=180)) as resp:
+            if resp.status not in (200, 201):
+                detail = (await resp.text())[:200].replace(token, "***")
+                log.warning(f"Apify popular times HTTP {resp.status}: {detail}")
+                return {**reuse, "usage": usage, "error": f"http_{resp.status}"}
+            items = await resp.json(content_type=None)
+    except Exception as e:
+        log.warning(f"Apify popular times failed: {type(e).__name__}")
+        return {**reuse, "usage": usage, "error": type(e).__name__}
+    entries = apify_entries(items if isinstance(items, list) else [], names, now, stored)
+    live = sum(e["live"] is not None for e in entries.values())
+    log.info(f"Apify popular times: {len(entries)}/{len(names)} venues, {live} live, run {usage['runs']} of {month}")
+    return {"entries": entries, "usage": usage, "fetched_at": now.isoformat()}
+
+
+async def fetch_pizza(session: aiohttp.ClientSession, previous_shops, popular=None) -> dict:
     """
     五角大廈周邊披薩店人流：公開熱門時段資料（fetch_pizza_feed）為主，自有 BestTime 補缺。
     即時值僅在美東 16–24 時、且已由 besttime_setup.py 建檔（有 venue_id）的店查詢，每店每輪 1 credit；
@@ -1917,7 +1974,13 @@ async def fetch_pizza(session: aiohttp.ClientSession, previous_shops) -> dict:
         results = await asyncio.gather(*(besttime_live(session, key, PIZZA_VENUES[n]) for n in ready))
         live = dict(zip(ready, results))
     from pizza_traffic import feed_shops
-    feed = feed_shops(await fetch_pizza_feed(session))
+    popular = (await popular) if asyncio.isfuture(popular) or asyncio.iscoroutine(popular) else (popular or {})
+    main = {n: e for n, e in (popular.get("entries") or {}).items() if n in PIZZA_VENUES}
+    feed = dict(main)
+    if any(not (main.get(n) or {}).get("usual_week") for n in PIZZA_VENUES):
+        # Public feed only fills shops Apify did not cover (no request when Apify has all six).
+        for n, e in feed_shops(await fetch_pizza_feed(session)).items():
+            feed.setdefault(n, e)
     now = datetime.now(timezone.utc)
     shops = build_shops(live, venues, previous_shops, now, queried, feed)
     summary = summarize(shops, venues, queried, now)
@@ -1925,6 +1988,7 @@ async def fetch_pizza(session: aiohttp.ClientSession, previous_shops) -> dict:
     if messages:
         summary["messages"] = messages
     summary["feed_live"] = sum(s["data_source"] == "feed" for s in shops)
+    summary["apify_live"] = sum(s["data_source"] == "apify" for s in shops)
     log.info(f"Pizza: state={summary['state']} live={summary['live_count']}/{summary['total']} "
              f"(feed {summary['feed_live']}) ready={len(ready)} feed_shops={len(feed)} "
              f"level={summary['level']} index={summary['index']}")
@@ -1940,35 +2004,10 @@ def stored_venue_hours() -> dict | None:
     return {"fetched_at": data.get("fetched_at"), "timezone": "America/New_York", "venues": venues} if venues else None
 
 
-async def fetch_bars(session: aiohttp.ClientSession) -> dict:
-    key = os.environ.get("BESTTIME_API_KEY", "").strip()
-    if not key:
-        return {"available": False, "reason": "未設定 BESTTIME_API_KEY", "bars": []}
-
-    # 只查已在 BestTime 建檔的酒吧；未建檔的查了只會拿到 409／404，不是來源故障
-    from pizza_traffic import load_venues
-    stored = load_venues().get("bars") or {}
-    ready = [b for b in PENTAGON_BARS if (stored.get(b["name"]) or {}).get("venue_id")]
-    if not ready:
-        return {"available": False, "setup_needed": True, "reason": "尚未在 BestTime 建檔", "bars": []}
-
-    # 只在美東傍晚下班時段查詢（省 credit）
-    et_hour = besttime_et_hour()
-    if et_hour is not None and et_hour not in BAR_QUERY_ET_HOURS:
-        return {"available": False, "reason": "非下班時段（僅美東 16–24 時查詢）",
-                "off_hours": True, "et_hour": et_hour, "bars": []}
-
-    async def one(bar):
-        result = await besttime_live(session, key, bar)
-        for extra in ("venue_lat", "venue_lng", "venue_address"):
-            result.pop(extra, None)
-        return result
-
-    bars = await asyncio.gather(*(one(b) for b in ready))
+def _bar_reading(bars: list[dict]) -> dict:
+    """Shared bar summary: open count and how much quieter than usual the bars are (overtime signal)."""
     live_bars = [b for b in bars if b["live_available"] and b["live_busyness"] is not None]
-
-    result = {"available": bool(live_bars), "bars": bars,
-              "open_count": len(live_bars), "total": len(bars)}
+    result = {"available": bool(live_bars), "bars": bars, "open_count": len(live_bars), "total": len(bars)}
     if live_bars:
         avg_live = sum(b["live_busyness"] for b in live_bars) / len(live_bars)
         deltas = [b["delta"] for b in live_bars if b["delta"] is not None]
@@ -1995,8 +2034,63 @@ async def fetch_bars(session: aiohttp.ClientSession) -> dict:
         result["reason"] = "目前無酒吧即時資料；不能推定未營業"
         log.info(f"Bars: no live data ({result.get('reason')})")
     if not live_bars and any(b.get('error') for b in bars):
-        result['reason']='來源請求或回應失敗；請檢查帳號權限及場地覆蓋'
+        result['reason'] = '來源請求或回應失敗；請檢查帳號權限及場地覆蓋'
     return result
+
+
+def bars_from_popular(entries: dict, now: datetime) -> list[dict]:
+    """Apify popular-times entries → the bar rows fetch_bars returns (delta = live − usual this hour, in points)."""
+    from pizza_traffic import FEED_MAX_AGE, usual_at
+    rows = []
+    for bar in PENTAGON_BARS:
+        e = entries.get(bar["name"]) or {}
+        try:
+            fresh = now - datetime.fromisoformat(str(e.get("recorded_at")).replace("Z", "+00:00")) <= FEED_MAX_AGE
+        except ValueError:
+            fresh = False
+        live = e.get("live") if fresh else None
+        usual = usual_at(e.get("usual_week"), now)
+        rows.append({"name": bar["name"], "live_available": live is not None, "live_busyness": live,
+                     "forecasted": usual, "delta": live - usual if live is not None and usual is not None else None,
+                     "open": False if e.get("closed") else (True if live is not None else None),
+                     "data_source": "apify" if e else "none",
+                     **({"live_text": e["live_text"]} if live is not None and e.get("live_text") else {}),
+                     **({"no_popular_times": True} if e and not e.get("usual_week") else {})})
+    return rows
+
+
+async def fetch_bars(session: aiohttp.ClientSession, popular=None) -> dict:
+    popular = (await popular) if asyncio.isfuture(popular) or asyncio.iscoroutine(popular) else (popular or {})
+    entries = {b["name"]: (popular.get("entries") or {}).get(b["name"]) for b in PENTAGON_BARS}
+    if any(entries.values()):
+        # Google popular times via Apify (one shared run with the pizza shops); BestTime is no longer needed.
+        return {**_bar_reading(bars_from_popular({k: v for k, v in entries.items() if v}, datetime.now(timezone.utc))),
+                "source": "apify"}
+    key = os.environ.get("BESTTIME_API_KEY", "").strip()
+    if not key:
+        return {"available": False, "reason": "未設定 BESTTIME_API_KEY", "bars": []}
+
+    # 只查已在 BestTime 建檔的酒吧；未建檔的查了只會拿到 409／404，不是來源故障
+    from pizza_traffic import load_venues
+    stored = load_venues().get("bars") or {}
+    ready = [b for b in PENTAGON_BARS if (stored.get(b["name"]) or {}).get("venue_id")]
+    if not ready:
+        return {"available": False, "setup_needed": True, "reason": "尚未在 BestTime 建檔", "bars": []}
+
+    # 只在美東傍晚下班時段查詢（省 credit）
+    et_hour = besttime_et_hour()
+    if et_hour is not None and et_hour not in BAR_QUERY_ET_HOURS:
+        return {"available": False, "reason": "非下班時段（僅美東 16–24 時查詢）",
+                "off_hours": True, "et_hour": et_hour, "bars": []}
+
+    async def one(bar):
+        result = await besttime_live(session, key, bar)
+        for extra in ("venue_lat", "venue_lng", "venue_address"):
+            result.pop(extra, None)
+        return result
+
+    bars = await asyncio.gather(*(one(b) for b in ready))
+    return _bar_reading(bars)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -2497,7 +2591,8 @@ async def main():
     async with aiohttp.ClientSession() as session:
         trade_api = setup_comtrade(session, previous.get("trade_api"))
         trade_catalog = setup_trade_availability(session, previous.get("trade_availability"))
-        pizza_task    = asyncio.create_task(measured("pizza", fetch_pizza(session, previous.get("pizza"))))
+        popular_task  = asyncio.create_task(measured("popular_times", fetch_popular_times(session, previous)))
+        pizza_task    = asyncio.create_task(measured("pizza", fetch_pizza(session, previous.get("pizza"), popular_task)))
         poly_task     = asyncio.create_task(measured("polymarket", fetch_polymarket(session)))
         aviation_task = asyncio.create_task(measured("aviation", fetch_aviation(session)))
         firms_task    = asyncio.create_task(measured("firms", fetch_firms(session)))
@@ -2510,13 +2605,14 @@ async def main():
         seismic_task  = asyncio.create_task(measured("nuclear_seismic", fetch_nuclear_seismic(session)))
         wiki_task     = asyncio.create_task(measured("wikipedia_anxiety", fetch_wikipedia_anxiety(session)))
         notam_task    = asyncio.create_task(measured("notams", fetch_notams(session)))
-        bars_task     = asyncio.create_task(measured("bars", fetch_bars(session)))
+        bars_task     = asyncio.create_task(measured("bars", fetch_bars(session, popular_task)))
         (pizza, polymarket, aviation, firms, eonet,
          gdelt, news, nuclear_seismic, wikipedia, notams, bars) = await asyncio.gather(
             pizza_task, poly_task, aviation_task, firms_task, eonet_task,
             gdelt_task, news_task, seismic_task, wiki_task, notam_task, bars_task
         )
         gdelt_events = await gdelt_events_task
+        popular_times = await popular_task
         await measured("market_history", fetch_market_history(session, polymarket))
         kalshi = await measured("kalshi", fetch_kalshi(session, previous.get("kalshi")))
         news_sampling = news["sampling"]
@@ -2680,6 +2776,7 @@ async def main():
         "firms_baseline": firms_baseline,
         "nuclear_seismic": nuclear_seismic,
         "bars":          bars,
+        "popular_times": popular_times,
         "venue_hours":   stored_venue_hours(),
         "regions":       regions,
         "sources": {

@@ -1,4 +1,4 @@
-"""Pentagon-area pizza foot traffic from our own BestTime account.
+"""Pentagon-area pizza foot traffic: Google popular times via Apify (main), public feed and BestTime as fallbacks.
 
 Pure helpers only: the network calls live in fetch_data.fetch_pizza (live readings)
 and besttime_setup.py (one-off forecasts). Nothing here spends credits.
@@ -109,6 +109,43 @@ def feed_shops(payload) -> dict:
     return out
 
 
+APIFY_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+
+
+def apify_entries(items, names_by_place_id, now, hours_by_name=None) -> dict:
+    """Apify Google Maps items (scraperlink actor) → {display name: feed-style entry}, pizza shops and bars alike.
+
+    popularTimes is {'Monday': {'6': 0…100, …, '23': …}} in local time; it becomes the usual week
+    ({'0'(Sunday)…'6': 24 slots}, hours Google does not list stay None). popularTimesLivePercent is
+    Google's live reading for this moment. A shop closed by its stored opening hours gets no live value
+    (Google can still report 0 after closing time) and is marked closed. A venue Google has no popular
+    times for (popularTimesStatus 'unavailable') keeps usual_week and live as None, never 0.
+    """
+    from venue_hours import open_at
+    out = {}
+    for item in items or []:
+        name = names_by_place_id.get((item or {}).get("placeId")) if isinstance(item, dict) else None
+        if not name:
+            continue
+        usual = {}
+        for d, day in enumerate(APIFY_DAYS):
+            row = (item.get("popularTimes") or {}).get(day) if isinstance(item.get("popularTimes"), dict) else None
+            if not isinstance(row, dict):
+                continue
+            slots = [None] * 24
+            for hour, value in row.items():
+                if str(hour).isdigit() and 0 <= int(hour) <= 23:
+                    slots[int(hour)] = popularity(value)
+            if any(v is not None for v in slots):
+                usual[str(d)] = slots
+        is_open = open_at(((hours_by_name or {}).get(name) or {}).get("hours"), now)
+        live = popularity(item.get("popularTimesLivePercent")) if is_open is not False else None
+        out[name] = {"usual_week": usual or None, "live": live, "recorded_at": now.isoformat(),
+                     "live_text": item.get("popularTimesLiveText") if live is not None else None,
+                     "closed": is_open is False, "source": "apify"}
+    return out
+
+
 def _feed_live(entry, now):
     """The feed's live value only when it is present and recent; (value, observed_at)."""
     value = (entry or {}).get("live")
@@ -150,7 +187,7 @@ def build_shops(live: dict, venues: dict, previous_shops, now: datetime, queried
         usual_week = main.get("usual_week") or stored.get("usual_week")
         result = live.get(name) or {}
         value, observed = _feed_live(main, now)
-        source = "feed" if value is not None else "none"
+        source = main.get("source", "feed") if value is not None else "none"
         if value is None and result.get("live_available"):
             value = popularity(result.get("live_busyness"))
             source, observed = ("besttime", now.isoformat()) if value is not None else ("none", None)
@@ -165,7 +202,7 @@ def build_shops(live: dict, venues: dict, previous_shops, now: datetime, queried
             is_open = True
         else:
             pct = magnitude = None
-            closed = result.get("open") in (False, "Closed", "closed")
+            closed = result.get("open") in (False, "Closed", "closed") or main.get("closed") is True
             is_open = False if closed else None
             status = ("closed" if closed else "baseline_only" if not stored.get("venue_id") and usual_week
                       else "setup_needed" if not stored.get("venue_id")
@@ -183,6 +220,7 @@ def build_shops(live: dict, venues: dict, previous_shops, now: datetime, queried
             "usual_week": usual_week,
             "address": venue["address"],
             "data_source": source,
+            **({"live_text": main["live_text"]} if value is not None and main.get("live_text") else {}),
             "recorded_at": observed,
             **({"error_message": result["error_message"]} if result.get("error_message") else {}),
         })

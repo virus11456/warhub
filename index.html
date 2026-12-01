@@ -1271,7 +1271,7 @@
 
 </style>
 <link rel="stylesheet" href="/i18n.css?v=20260916b">
-<script src="/i18n.js?v=20261201b" defer></script>
+<script src="/i18n.js?v=20261201c" defer></script>
 <script src="/cross-context.js"></script>
 <script src="/three-scenes.js?v=20261029b" defer></script>
 <script src="/kalshi-markets.js?v=20260923a" defer></script>
@@ -2328,7 +2328,11 @@ function renderPizzaBars(json) {
   const rows = barNames.map(n => {
     const h = json?.venue_hours?.venues?.[n];
     const lab = h?.permanently_closed ? { open: false, text: '已永久停業' } : hoursLabel(h?.hours);
-    return lab ? { name: n, ...lab } : null;
+    if (!lab) return null;
+    // 有即時人流就接在營業狀態後面；0% 是有效值，缺值不寫
+    const live = (b.bars || []).find(x => x?.name === n);
+    const v = live?.live_available && Number.isFinite(live.live_busyness) ? live.live_busyness : null;
+    return { name: n, ...lab, text: v == null ? lab.text : `${lab.text} · 人流 ${v}%` };
   }).filter(Boolean);
   if (list) {
     list.hidden = !rows.length;
@@ -2432,7 +2436,9 @@ function renderPizza3D(json) {
   const why = document.getElementById('pz-3d-why');
   if (why) {
     const st = json?.pizza_summary?.state, lines = [];
-    if (count.byHours) lines.push('營業狀態依 Google 營業時間判斷；即時人流尚未取得');
+    const anyLive = (Array.isArray(json?.pizza) ? json.pizza : []).some(x => Number.isFinite(x?.busyness))
+      || (json?.bars?.bars || []).some(x => x?.live_available && Number.isFinite(x.live_busyness));
+    if (count.byHours) lines.push(anyLive ? '營業狀態依 Google 營業時間判斷' : '營業狀態依 Google 營業時間判斷；即時人流尚未取得');
     if (count.gone.length) lines.push(`${count.gone.join('、')} 已永久停業，不列入`);
     if (count.unknown) lines.push(st === 'setup_needed' ? `${count.unknown} 家狀態未知：尚未在 BestTime 建檔`
       : st === 'off_hours' || json?.bars?.off_hours ? `${count.unknown} 家狀態未知：非查詢時段（美東 16–24 時）`
