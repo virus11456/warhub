@@ -1,0 +1,29 @@
+name: Apify popular-times probe
+
+# 手動執行：測試 Apify 上的 Google Maps 爬蟲能否取得 10 家店的平常／即時人流。
+# 只印出結果，不寫入資料、不推播。免費方案每次約 $0.008（scraperlink）～$0.06（compass）。
+on:
+  workflow_dispatch:
+    inputs:
+      actor:
+        description: 'scraperlink（最便宜）／coregent（專抓熱門時段）／compass（Apify 官方）'
+        type: choice
+        options: [scraperlink, coregent, compass]
+        default: scraperlink
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Probe (read-only)
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: python scripts/apify_probe.py "${{ inputs.actor }}"

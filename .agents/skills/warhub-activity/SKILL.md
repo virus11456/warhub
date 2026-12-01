@@ -68,3 +68,6 @@ research/pizza-reviews.json 保存版本化重大行動定義與逐事件審核�
 2026-10-29 披薩改以公開來源為主（使用者決定「換成 PizzINT 的資料」，前台仍不顯示名稱）：上段「備援」改名為主要來源 feed——`fetch_pizza_feed`／`PIZZA_FEED_API`、`pizza_traffic.feed_shops`、`FEED_MAX_AGE`（90 分鐘），build_shops 以 feed 的平常人流與即時值優先，feed 沒有即時值時才用自有 BestTime 讀數（data_source='besttime'），feed 讀數標 data_source='feed'，summary.feed_live 記筆數。狀態判斷不變：未建檔＋有平常人流＝baseline_only；自有已建檔時仍分 waiting／unavailable。無即時值時前台至少顯示數據：卡片「平常這時段 N% · 即時人流尚未取得」、標題區「平常 N%／這時段 6 家平均 · 不是即時值」、摘要「華府現在平常的人潮約 N%」、3D 柱高改用平常這時段人潮；皆以華府時間現在小時從 usual_week 取值（usualNow，0 是有效值）。長條圖在沒有任何即時值時，虛線框標「現在」而非資料時間。異常指數仍只用即時值計算，平常值不計分。
 
 2026-10-29 酒吧依營業時間：bars 沒有即時人流時（含 setup_needed），前台 renderPizzaBars 以 venue_hours 寫「現在營業中 x / N 家（依 Google 營業時間；暫無即時人流）」並列出每家「營業中 · 營業到…／已打烊 · …開／已永久停業」（#pizza-bars-hours）；有即時資料時原本的冷清判讀照舊。營業時間不是人流，不計分。驗證：tests/test_frontend.cjs。
+
+2026-12-01 Apify 即時人流測試（使用者同意註冊 Apify 免費方案、存 `APIFY_TOKEN`）：手動流程 `.github/workflows/apify-probe.yml` → `scripts/apify_probe.py <actor>`，用 data/venue_hours.json 的 10 個 place_id 呼叫一款 Google Maps 爬蟲（scraperlink／coregent／compass），只印出每家店有沒有平常人流、有沒有即時值，不寫資料、不推播、不印 token。免費方案單價（2026-12 查 Apify actor pricing）：scraperlink 每家 $0.00075、coregent 每家 $0.0025＋每次啟動 $0.0025、compass 每家 $0.006。確認哪款拿得到即時值之前，不接進 fetch_pizza。
+
