@@ -44,6 +44,9 @@ ALERT_PIZZA         = _on("ALERT_PIZZA", True)               # 披薩店連續�
 ALERT_HOTSPOT       = _on("ALERT_HOTSPOT", True)             # 火點激增
 PIZZA_SURGE_COOLDOWN_HOURS = max(1, _int("PIZZA_SURGE_COOLDOWN_HOURS", 6))
 ALERT_REGION_JUMP   = _on("ALERT_REGION_JUMP", True)         # 地區一輪內跳升兩級以上到 HIGH+（只送站長）
+ALERT_WAR_ODDS      = _on("ALERT_WAR_ODDS", True)            # 地區預測市場開戰機率升到門檻以上（只送站長）
+WAR_ODDS_ALERT_MIN  = 25                                     # 與網站「開戰機率」標籤同一門檻（index.html WAR_ODDS_TAG_MIN）
+WAR_ODDS_COOLDOWN_HOURS = max(1, _int("WAR_ODDS_COOLDOWN_HOURS", 24))
 REGION_JUMP_COOLDOWN_HOURS = max(1, _int("REGION_JUMP_COOLDOWN_HOURS", 6))
 REGION_ORDER = ["WATCH", "ELEVATED", "HIGH", "CRITICAL"]
 HOTSPOT_SURGE_RATIO = float(os.environ.get("HOTSPOT_SURGE_RATIO", "") or 1.4)
@@ -451,6 +454,46 @@ def region_jumps(regions, prev_notify, now):
     return jumps, levels, pending
 
 
+def war_odds_crossings(regions, prev_notify, now):
+    """
+    開戰機率升到 WAR_ODDS_ALERT_MIN 以上：預測市場可能被一筆大單短暫推高，所以連續兩輪（約 4 小時）都在門檻以上才通知；
+    回落就取消待確認。沒有 war_odds（無合格盤口或資料缺）的輪次不取消也不確認。同一地區 WAR_ODDS_COOLDOWN_HOURS 內不重複。
+    回傳 (要通知的地區, pending)。
+    """
+    pending = dict((prev_notify or {}).get("war_odds_pending") or {})
+    alerted = (prev_notify or {}).get("war_odds_alerted") or {}
+    hits = []
+    for r in regions or []:
+        odds = r.get("war_odds") if isinstance(r, dict) else None
+        prob = odds.get("prob") if isinstance(odds, dict) else None
+        if not isinstance(r, dict) or not _valid_number(prob, 100):
+            continue
+        key = r.get("key")
+        if prob < WAR_ODDS_ALERT_MIN:
+            pending.pop(key, None)
+            continue
+        last = _iso(alerted.get(key))
+        if last is not None and now - last < timedelta(hours=WAR_ODDS_COOLDOWN_HOURS):
+            pending.pop(key, None)
+            continue
+        if key in pending:
+            hits.append({**r, "war_odds_first": pending[key].get("prob")})
+        else:
+            pending[key] = {"since": now.isoformat(), "prob": prob}
+    return hits, pending
+
+
+def build_war_odds_alert(regions) -> str:
+    lines = ["📈 *WARHUBS 開戰機率升高（連續兩輪）*", datetime.now(timezone.utc).strftime("%H:%M UTC"), ""]
+    for r in regions:
+        o = r["war_odds"]
+        end = str(o.get("end_date") or "")[:10]
+        lines.append(f"• {r.get('flag', '')} {r.get('name', r.get('key'))}：{round(o['prob'])}%")
+        lines.append(f"  「{o.get('question_zh') or o.get('question')}」" + (f"（截止 {end}）" if end else ""))
+    lines += ["", "這是預測市場的交易價格，不是本站判斷，也不改變地區分數。", f"🔗 {SITE}"]
+    return "\n".join(lines).strip()
+
+
 def build_region_jump_alert(jumps) -> str:
     names = {"WATCH": "觀察", "ELEVATED": "升高", "HIGH": "HIGH", "CRITICAL": "CRITICAL"}
     lines = ["🚨 WARHUBS 地區風險跳升"]
@@ -563,7 +606,7 @@ async def run_notifications(data: dict, prev_notify: dict | None = None,
         # A saved-snapshot digest must not consume or replay event edges.
         for key in ("level", "pizza_extreme", "hotspots", "hotspot_counter_version",
                     "source_down_since", "source_alerted", "region_levels", "region_alerted", "region_pending",
-                    "pizza_pending", "pizza_alerted"):
+                    "pizza_pending", "pizza_alerted", "war_odds_pending", "war_odds_alerted"):
             if key in prev_notify:
                 new_notify[key] = prev_notify[key]
             else:
@@ -629,6 +672,20 @@ async def run_notifications(data: dict, prev_notify: dict | None = None,
                 pizza_alerted, pizza_pending = now.isoformat(), None
         new_notify["pizza_pending"] = pizza_pending
         new_notify["pizza_alerted"] = pizza_alerted
+
+    # 3c) 開戰機率升到門檻以上：只送站長個人 chat；連續兩輪才送，送達才記冷卻
+    if not digest_only:
+        odds_hits, odds_pending = war_odds_crossings(data.get("regions"), prev_notify, now)
+        odds_alerted = dict(prev_notify.get("war_odds_alerted") or {})
+        if ALERT_WAR_ODDS and odds_hits:
+            sent = await _send_all([build_war_odds_alert(odds_hits)], new_level,
+                                   tg_chats=personal, pacer=pacer, discord=False)
+            if sent and all(sent.values()):
+                odds_alerted.update({r["key"]: now.isoformat() for r in odds_hits})
+                for r in odds_hits:
+                    odds_pending.pop(r["key"], None)
+        new_notify["war_odds_pending"] = odds_pending
+        new_notify["war_odds_alerted"] = odds_alerted
 
     # 4) 資料來源中斷／恢復：只送站長個人 chat，不送公開頻道與 Discord
     outage = {}

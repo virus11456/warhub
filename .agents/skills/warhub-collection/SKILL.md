@@ -120,3 +120,5 @@ Kalshi後續本機工作：refresh已實作跨輪冷卻及原時間保留、獨�
 
 2026-12-01 排程新增 `pizza-live.yml`（每小時，只更新披薩人流；詳見 warhub-activity）。Update data 仍每 2 小時、110 分鐘守門員不變；NOTAC 每日 90 請求上限等其他來源不受影響。SerpApi（venue-hours.yml）已停用。
 
+
+2026-12-01 開戰機率通知（使用者同意的優化項）：`alerts.war_odds_crossings` 讀 `regions[].war_odds.prob`，連續兩輪（完整流程每 2 小時）都 ≥ `WAR_ODDS_ALERT_MIN`＝25（與網站「開戰機率」標籤同門檻）才送；回落取消，缺值不取消也不確認；送達才記 `_notify.war_odds_alerted`，同區 24 小時（WAR_ODDS_COOLDOWN_HOURS）不重複。只送站長個人 Telegram、不送 Discord／公開頻道，變數 ALERT_WAR_ODDS（預設開）。訊息列地區、機率、盤口中文題目與截止日，並註明是市場價格、不是本站判斷、不改分數。驗證：tests/test_war_odds_alert.py。
