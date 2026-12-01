@@ -31,3 +31,5 @@ Kalshi共用篩選準備：scripts/market_selection.py::selected_market_risk抽�
 
 2026-10-30 poly_search 改為清單，每個關鍵字一次 public-search：南海唯一題目「China x Philippines military clash before 2027?」掉出前 300 名時，「south china sea」搜不到，南海變成無市場、分數 38→0。南海改為 ["south china sea", "philippines"]（每輪共 4 次搜尋）。驗證：tests/test_firms_markets.py。
 
+
+2026-12-01 地區開戰機率（`regions[].war_odds`）：`fetch_data.region_war_odds` 在 build_region_risks 為每區挑一個盤口：題目含該區 poly_kw、直接問是否開戰（invade／invasion／blockade／military clash／clash／war with／declare war／go to war）、不是停火／和平題（不反向換算）、market_risk 有效（未到期、非否定句）且交易量 ≥ 100,000 美元，取機率最高者，存 prob（0–100）、question、question_zh、end_date、volume、slug；沒有符合的盤口時為 null（不是 0）。0% 是有效值。只是前端標示用，不進地區分數。驗證：tests/test_war_odds.py。

@@ -145,4 +145,4 @@ GDELT DOC API 對共用 IP（GitHub runner 及雲端主機）第一個請求即�
 
 2026-12-01 載入速度：`/api/data?f=history.json` 經 `api/data.js` 的 `slimHistory` 只回最近 8 天、只留 ts／model_version／combined／regions／regions_shown／score_basis（約 207KB → 41KB）；repository 內 history.json 仍保存完整 31 天，不刪歷史。前台長期指標 metrics_daily.json 改為捲到 #md-sentinel 前 800px 才請求，不擋地區重繪。若前台新增讀 history 的欄位或需要超過 8 天，須同步改 HISTORY_KEYS／天數與 tests/test_api.mjs。
 
-2026-12-01 熱戰標示：index.html 的 `HOT_WARS`（以地區 key 為索引，含 since、checked、note）在最需要注意、地區排行與地區卡名稱旁顯示「⚔ 熱戰中」。人工維護、不由爬蟲判斷，也不改分數、等級或排序。目前只列 ukraine。停火生效或戰事結束時移除或改註記，並更新 checked；新增地區前先以多個來源確認實際交火仍在持續。tests/test_frontend.cjs 驗證只有列入的地區出現標示。
+2026-12-01 交戰／開戰機率標示（使用者規則：確定開戰就標、打完就拿掉不留紀錄，除非又打起來）：index.html 的 `HOT_WARS`（以地區 key 為索引，kind＝war／ceasefire、since、checked、note）在最需要注意、地區排行與地區卡名稱旁顯示「⚔ 熱戰中」（排行縮為「⚔ 熱戰」）或「停火中」。人工維護、不由爬蟲判斷，也不改分數、等級或排序。目前 ukraine、mideast 為 war（中東：美伊 7 月停火破裂、荷莫茲封鎖與美軍海上封鎖、葉門武裝與沙烏地 11 月起互射）。只在多個可靠來源確認實際交火持續時列 war；正式停火但仍對峙才用 ceasefire；戰事結束就整筆刪除，不保留「曾開戰」標示。每次調整都更新 checked。沒有列在 HOT_WARS 的地區，若資料端 `regions[].war_odds.prob` ≥ WAR_ODDS_TAG_MIN（25）顯示黃色「開戰機率 N%」（排行「開戰 N%」），提示框列出盤口中文題目與截止日，註明是市場交易價格、不是本站判斷。tests/test_frontend.cjs 驗證標示只出現在對應地區、門檻與說明文字。
