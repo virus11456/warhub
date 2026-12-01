@@ -283,7 +283,20 @@ body.theme-8bit .sec-nav a[aria-current="true"] { background:var(--accent3); col
   box-shadow:0 -2px #8a6a14,0 2px #8a6a14,-2px 0 #8a6a14,2px 0 #8a6a14; }
 body.theme-8bit .sec-nav .px-ic { width:16px; height:16px; }
 body.theme-8bit :is(#pizza-card,#hero-board,#taiwan-insight-card,#news-card,#air-card,#poly-card,#prep-guides-card) { scroll-margin-top:calc(var(--hdr-h,100px) + 12px); }
-@media (max-width:640px) { body.theme-8bit .sec-nav { padding-bottom:6px; } body.theme-8bit .sec-nav a { min-height:40px; font-size:13px; } }
+@media (max-width:640px) { body.theme-8bit .sec-nav { padding-bottom:5px; gap:4px; } body.theme-8bit .sec-nav a { min-height:38px; padding:5px 10px; font-size:13px; } }
+/* Narrow screens: tighter top bar; while scrolling down only the section nav stays (header slides up by
+   the top row's height, so nothing below moves), scrolling up brings the row back. */
+@media (max-width:640px) {
+  body.theme-8bit .header-inner { min-height:0; padding:5px 0; gap:4px 8px; }
+  body.theme-8bit :is(.nav-guides,.nav-tg,.language-switch button) { padding:7px 9px !important; margin:2px; }
+  body.theme-8bit .ticker-wrap { height:30px !important; }
+  body.theme-8bit .ticker-label { font-size:11px !important; padding:0 8px !important; }
+}
+@media (max-width:900px) {
+  body.theme-8bit header { transition:transform .18s steps(3,end); will-change:transform; }
+  body.theme-8bit.hdr-compact header { transform:translateY(calc(-1 * var(--hdr-row,0px))); }
+}
+@media (max-width:900px) and (prefers-reduced-motion:reduce) { body.theme-8bit header { transition:none; } }
 /* Sticky header needs a non-scrolling ancestor: clip (not hidden) still prevents sideways scroll. */
 html:has(body.theme-8bit), body.theme-8bit { overflow-x:clip !important; }
 body.theme-8bit header { height:auto !important; }

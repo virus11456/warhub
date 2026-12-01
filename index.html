@@ -4687,8 +4687,19 @@ async function fetchFirmsEvents() { /* no-op: 改由 fetchRealPizzaData 從 data
   var header=document.querySelector('header'), nav=document.getElementById('sec-nav');
   if(!header||!nav) return;
   var links=[].slice.call(nav.querySelectorAll('a[href^="#"]'));
-  var setH=function(){ document.documentElement.style.setProperty('--hdr-h', header.offsetHeight+'px'); };
+  var inner=header.querySelector('.header-inner');
+  var setH=function(){ var root=document.documentElement.style; root.setProperty('--hdr-h', header.offsetHeight+'px'); if(inner) root.setProperty('--hdr-row', inner.offsetHeight+'px'); };
   setH(); if('ResizeObserver' in window) new ResizeObserver(setH).observe(header); else window.addEventListener('resize',setH);
+  /* 窄螢幕往下捲時收起標題列、只留區塊導覽；往上捲或回到頂端再展開 */
+  var narrow=window.matchMedia?window.matchMedia('(max-width:900px)'):{matches:false}, lastY=window.scrollY, ticking=false;
+  var onScroll=function(){ ticking=false; var y=window.scrollY, b=document.body;
+    if(!narrow.matches || y<header.offsetHeight){ b.classList.remove('hdr-compact'); }
+    else if(y>lastY+4){ b.classList.add('hdr-compact'); }
+    else if(y<lastY-12){ b.classList.remove('hdr-compact'); }
+    else return;
+    lastY=y; };
+  window.addEventListener('scroll',function(){ if(!ticking){ ticking=true; requestAnimationFrame(onScroll); } },{passive:true});
+  header.addEventListener('focusin',function(){ document.body.classList.remove('hdr-compact'); });
   var mark=function(id){ links.forEach(function(a){ var on=a.getAttribute('href')==='#'+id; if(on){a.setAttribute('aria-current','true'); if(nav.scrollWidth>nav.clientWidth) a.scrollIntoView({block:'nearest',inline:'center'});} else a.removeAttribute('aria-current'); }); };
   if(!('IntersectionObserver' in window)) return;
   var seen={};
@@ -4700,7 +4711,7 @@ async function fetchFirmsEvents() { /* no-op: 改由 fetchRealPizzaData 從 data
   links.forEach(function(a){ var el=document.getElementById(a.getAttribute('href').slice(1)); if(el) io.observe(el); });
 })();
 </script>
-<link rel="stylesheet" href="/theme-8bit.css?v=20261201c">
+<link rel="stylesheet" href="/theme-8bit.css?v=20261201e">
 </body>
 </html>
 
