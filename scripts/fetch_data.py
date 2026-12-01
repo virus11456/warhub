@@ -22,7 +22,7 @@ import logging
 import os
 import re
 from translations import cached_titles as translation_cache, update_cache, request_state, translate_groq, english_titles, taiwan_terms
-from scoring import MODEL_VERSION, WEIGHTS, number, risk_off_cluster, market_risk, market_average, aggregate, calculate_wpi
+from scoring import MODEL_VERSION, WEIGHTS, PEACE, number, risk_off_cluster, market_risk, market_average, aggregate, calculate_wpi
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -2107,6 +2107,29 @@ def _region_poly_score(cfg: dict, polymarket: list[dict]) -> tuple[float | None,
     return market_average(selected), top.get("question")
 
 
+# Only questions that ask directly whether a war starts: an inverted ceasefire/peace price is not an outbreak
+# probability, and a thin market is too easy to move.
+WAR_ODDS_ASK = re.compile(r"\b(invad\w*|invasion|blockad\w*|military clash|clash|war with|declare war|go to war)\b", re.I)
+WAR_ODDS_MIN_VOLUME = 100_000
+
+
+def region_war_odds(cfg: dict, polymarket: list[dict]) -> dict | None:
+    """The highest market-implied chance (0-100) that a war or military clash starts in this region,
+    from live, liquid markets that ask exactly that. None when no market qualifies."""
+    best = None
+    for m in polymarket or []:
+        q = m.get("question") or ""
+        if not any(kw in q.lower() for kw in cfg["poly_kw"]) or PEACE.search(q) or not WAR_ODDS_ASK.search(q):
+            continue
+        risk, volume = market_risk(m), m.get("volume")
+        if risk is None or not number(volume) or volume < WAR_ODDS_MIN_VOLUME:
+            continue
+        if best is None or risk > best["prob"]:
+            best = {"prob": round(risk, 1), "question": q, "question_zh": m.get("question_zh"),
+                    "end_date": m.get("end_date"), "volume": round(volume), "slug": m.get("slug")}
+    return best
+
+
 # Headlines naming force or military action explain a score jump better than diplomacy or sanctions news.
 HEADLINE_ACTION = re.compile(r"導彈|飛彈|彈道|發射|空襲|襲擊|攻擊|打擊|轟炸|砲擊|炮擊|開火|交火|入侵|擊落|無人機|演習|圍台|封鎖|"
                              r"missile|launch|strike|attack|airstrike|shell|drone|invasion|drill|blockade|fire[sd]? ", re.I)
@@ -2274,6 +2297,7 @@ def build_region_risks(polymarket: list[dict], gdelt: dict,
             "key": key, "name": cfg["name"], "flag": cfg["flag"],
             "score": score, "level": level, "coverage": coverage, "model_version": MODEL_VERSION,
             "factors": factors, "top_market": top_q,
+            "war_odds": region_war_odds(cfg, polymarket),
         })
 
     regions_out.sort(key=lambda r: -(r["score"] if r["score"] is not None else -1))

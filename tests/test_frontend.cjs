@@ -252,7 +252,28 @@ if(mode==='valid'){
    {key:'ukraine',name:'俄烏',flag:'',score:55,level:'HIGH',factors:{poly:60,gdelt:50,notam:50}},
    {key:'korea',name:'朝鮮',flag:'',score:null,level:'INSUFFICIENT_DATA',factors:{}}];
  w.renderRegions(ranked);
- assert.deepEqual([...d.querySelectorAll('#hb-rank .hb-row')].map(a=>a.querySelector('span').textContent.trim()),['俄烏','台海']);
+ assert.deepEqual([...d.querySelectorAll('#hb-rank .hb-row')].map(a=>a.querySelector('span').firstChild.textContent.trim()),['俄烏','台海']);
+ // Hot-war marker: only regions in HOT_WARS get it, in the ranking and on the region card; the score is untouched.
+ assert.deepEqual([...d.querySelectorAll('#hb-rank .hb-row')].map(a=>!!a.querySelector('.war-tag')),[true,false]);
+ assert.match(d.querySelector('#hb-rank .war-tag').getAttribute('title'),/最後核對 \d{4}-\d{2}-\d{2}/);
+ assert.ok(d.querySelector('.rc[data-region="ukraine"] .rc-name .war-tag'));
+ assert.ok(!d.querySelector('.rc[data-region="taiwan"] .war-tag'));
+ assert.match(d.getElementById('hb-rank-note').textContent,/熱戰＝已在實際交戰/);
+ assert.doesNotMatch(d.getElementById('hb-rank-note').textContent,/停火中/,'ceasefire note only when such a region is ranked');
+ w.renderRegions([...ranked,{key:'mideast',name:'中東',flag:'',score:30,level:'ELEVATED',factors:{poly:30,gdelt:30,notam:30}}]);
+ assert.equal(d.querySelector('.rc[data-region="mideast"] .war-tag:not(.cease)').textContent.trim(),'⚔ 熱戰中');
+ assert.ok(!d.querySelector('.rc[data-region="ukraine"] .war-tag.cease'));
+ assert.doesNotMatch(d.getElementById('hb-rank-note').textContent,/停火中/);
+ // Outbreak odds: only for regions without a war/ceasefire status, only at or above the threshold.
+ const odds=(p)=>({prob:p,question:'Will China invade Taiwan by December 31, 2027?',question_zh:'中國會在 2027 年底前入侵台灣嗎？',end_date:'2028-01-01T04:59:00Z',volume:4e6});
+ w.renderRegions([{...ranked[0],war_odds:odds(31.6)},{...ranked[1],war_odds:odds(90)},ranked[2]]);
+ assert.equal(d.querySelector('.rc[data-region="taiwan"] .war-tag.odds').textContent.trim(),'開戰機率 32%');
+ assert.match(d.querySelector('.rc[data-region="taiwan"] .war-tag.odds').title,/預測市場「中國會在 2027 年底前入侵台灣嗎？」目前約 32%（截止 2028-01-01）/);
+ assert.ok(!d.querySelector('.rc[data-region="ukraine"] .war-tag.odds'),'an active war keeps its own tag');
+ assert.match(d.getElementById('hb-rank-note').textContent,/開戰 N%＝預測市場上開戰題目達 25% 以上/);
+ w.renderRegions([{...ranked[0],war_odds:odds(24.9)},ranked[1],ranked[2]]);
+ assert.ok(!d.querySelector('.war-tag.odds'),'below threshold: no tag');
+ w.renderRegions(ranked);
  assert.ok(d.querySelector('#hb-top').textContent.includes('55')&&d.querySelector('#hb-top').textContent.includes('高度風險'));
  assert.ok(d.querySelector('#hb-rank-note').textContent.includes('另有 1 區資料不足'));
 }
