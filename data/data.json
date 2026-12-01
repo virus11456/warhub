@@ -1775,7 +1775,7 @@
       "busyness": null,
       "is_open": false,
       "status": "closed",
-      "usual_now": 0,
+      "usual_now": 25,
       "percentage_of_usual": null,
       "spike": false,
       "spike_magnitude": null,
@@ -2182,9 +2182,9 @@
     {
       "name": "Papa Johns Pizza",
       "busyness": null,
-      "is_open": false,
-      "status": "closed",
-      "usual_now": 0,
+      "is_open": null,
+      "status": "baseline_only",
+      "usual_now": 48,
       "percentage_of_usual": null,
       "spike": false,
       "spike_magnitude": null,
@@ -2388,11 +2388,11 @@
     },
     {
       "name": "Domino's Pizza (Pentagon Closest)",
-      "busyness": null,
-      "is_open": false,
-      "status": "closed",
-      "usual_now": 0,
-      "percentage_of_usual": null,
+      "busyness": 28,
+      "is_open": true,
+      "status": "quiet",
+      "usual_now": 55,
+      "percentage_of_usual": 51,
       "spike": false,
       "spike_magnitude": null,
       "hourly_24h": [
@@ -2403,6 +2403,10 @@
         {
           "at": "2026-12-01T04:59:33.746704+00:00",
           "v": 100
+        },
+        {
+          "at": "2026-12-01T15:09:49.443052+00:00",
+          "v": 28
         }
       ],
       "usual_week": {
@@ -2590,8 +2594,9 @@
         ]
       },
       "address": "2602 Columbia Pike, Arlington, VA 22204",
-      "data_source": "none",
-      "recorded_at": null
+      "data_source": "apify",
+      "live_text": "Not too busy",
+      "recorded_at": "2026-12-01T15:09:49.443052+00:00"
     },
     {
       "name": "Extreme Pizza",
@@ -3000,18 +3005,18 @@
     }
   ],
   "pizza_summary": {
-    "state": "baseline_only",
-    "level": null,
+    "state": "ok",
+    "level": "normal",
     "index": null,
-    "live_count": 0,
+    "live_count": 1,
     "total": 6,
     "ready_venues": 0,
     "busy": [],
     "spikes": [],
     "after_hours": [],
-    "queried_at": null,
+    "queried_at": "2026-12-01T15:09:49.443052+00:00",
     "feed_live": 0,
-    "apify_live": 0
+    "apify_live": 1
   },
   "pizza_index": null,
   "pizza_events": [],
@@ -39272,16 +39277,17 @@
     "window_hours": 72
   },
   "bars": {
-    "available": false,
+    "available": true,
     "bars": [
       {
         "name": "Crystal City Sports Pub",
-        "live_available": false,
-        "live_busyness": null,
-        "forecasted": 0,
-        "delta": null,
-        "open": false,
-        "data_source": "apify"
+        "live_available": true,
+        "live_busyness": 7,
+        "forecasted": 29,
+        "delta": -22,
+        "open": true,
+        "data_source": "apify",
+        "live_text": "Not busy"
       },
       {
         "name": "Freddie's Beach Bar",
@@ -39312,9 +39318,13 @@
         "data_source": "apify"
       }
     ],
-    "open_count": 0,
+    "open_count": 1,
     "total": 4,
-    "reason": "目前無酒吧即時資料；不能推定未營業",
+    "avg_live_busyness": 7.0,
+    "avg_delta": -22.0,
+    "max_emptiness": 22,
+    "emptiness": 22.0,
+    "overtime_score": 55.0,
     "source": "apify"
   },
   "popular_times": {
@@ -39505,7 +39515,7 @@
           ]
         },
         "live": null,
-        "recorded_at": "2026-12-01T11:44:25.984079+00:00",
+        "recorded_at": "2026-12-01T15:09:49.443052+00:00",
         "live_text": null,
         "closed": true,
         "source": "apify"
@@ -39696,7 +39706,7 @@
           ]
         },
         "live": null,
-        "recorded_at": "2026-12-01T11:44:25.984079+00:00",
+        "recorded_at": "2026-12-01T15:09:49.443052+00:00",
         "live_text": null,
         "closed": true,
         "source": "apify"
@@ -39886,10 +39896,10 @@
             45
           ]
         },
-        "live": null,
-        "recorded_at": "2026-12-01T11:44:25.984079+00:00",
-        "live_text": null,
-        "closed": true,
+        "live": 28,
+        "recorded_at": "2026-12-01T15:09:49.443052+00:00",
+        "live_text": "Not too busy",
+        "closed": false,
         "source": "apify"
       },
       "District Pizza Palace": {
@@ -40078,7 +40088,7 @@
           ]
         },
         "live": null,
-        "recorded_at": "2026-12-01T11:44:25.984079+00:00",
+        "recorded_at": "2026-12-01T15:09:49.443052+00:00",
         "live_text": null,
         "closed": true,
         "source": "apify"
@@ -40269,7 +40279,7 @@
           ]
         },
         "live": null,
-        "recorded_at": "2026-12-01T11:44:25.984079+00:00",
+        "recorded_at": "2026-12-01T15:09:49.443052+00:00",
         "live_text": null,
         "closed": true,
         "source": "apify"
@@ -40277,7 +40287,7 @@
       "Highline RxR": {
         "usual_week": null,
         "live": null,
-        "recorded_at": "2026-12-01T11:44:25.984079+00:00",
+        "recorded_at": "2026-12-01T15:09:49.443052+00:00",
         "live_text": null,
         "closed": true,
         "source": "apify"
@@ -40468,7 +40478,7 @@
           ]
         },
         "live": null,
-        "recorded_at": "2026-12-01T11:44:25.984079+00:00",
+        "recorded_at": "2026-12-01T15:09:49.443052+00:00",
         "live_text": null,
         "closed": true,
         "source": "apify"
@@ -40659,9 +40669,9 @@
           ]
         },
         "live": null,
-        "recorded_at": "2026-12-01T11:44:25.984079+00:00",
+        "recorded_at": "2026-12-01T15:09:49.443052+00:00",
         "live_text": null,
-        "closed": true,
+        "closed": false,
         "source": "apify"
       },
       "Extreme Pizza": {
@@ -40850,7 +40860,7 @@
           ]
         },
         "live": null,
-        "recorded_at": "2026-12-01T11:44:25.984079+00:00",
+        "recorded_at": "2026-12-01T15:09:49.443052+00:00",
         "live_text": null,
         "closed": true,
         "source": "apify"
@@ -41040,19 +41050,19 @@
             72
           ]
         },
-        "live": null,
-        "recorded_at": "2026-12-01T11:44:25.984079+00:00",
-        "live_text": null,
-        "closed": true,
+        "live": 7,
+        "recorded_at": "2026-12-01T15:09:49.443052+00:00",
+        "live_text": "Not busy",
+        "closed": false,
         "source": "apify"
       }
     },
     "usage": {
       "month": "2026-12",
-      "runs": 5
+      "runs": 6
     },
-    "fetched_at": "2026-12-01T11:44:25.984079+00:00",
-    "window": "all_closed"
+    "fetched_at": "2026-12-01T15:09:49.443052+00:00",
+    "window": "daytime"
   },
   "venue_hours": {
     "fetched_at": "2026-12-01T04:59:33.746704+00:00",
@@ -47276,5 +47286,5 @@
       }
     }
   },
-  "pizza_updated_at": "2026-12-01T11:44:52.220652+00:00"
+  "pizza_updated_at": "2026-12-01T15:10:22.857497+00:00"
 }
