@@ -2474,10 +2474,13 @@ function renderPizzaSkyline(states) {
   let out = '';
   const rect = (x, y, w, h, fill, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"${extra}/>`;
   const text = (x, y, t, fill) => `<text x="${x}" y="${y}" text-anchor="middle" style="${font};fill:${fill}">${escapeHtml(t)}</text>`;
-  const tower = (x, y0, [name, v]) => {
-    const open = v.state === 'open', lit = v.bar ? '#4fc3f7' : '#ffc83d', ground = y0 + GROUND;
-    const lvl = typeof v.level === 'number' && Number.isFinite(v.level) ? Math.max(0, Math.min(100, v.level)) : null;
-    const h = open ? (lvl == null ? 10 : 4 + Math.round(lvl / 100 * MAXH)) : v.state === 'closed' ? 4 : 6;
+  const levelOf = v => typeof v.level === 'number' && Number.isFinite(v.level) ? Math.max(0, Math.min(100, v.level)) : null;
+  const heightOf = v => v.state === 'open' ? (levelOf(v) == null ? 10 : 4 + Math.round(levelOf(v) / 100 * MAXH)) : v.state === 'closed' ? 4 : 6;
+  // Room a tower needs above its ground line: body, roof light and the percentage label.
+  const needOf = v => heightOf(v) + (v.state === 'open' && levelOf(v) != null ? 6 : 2);
+  const tower = (x, ground, [name, v]) => {
+    const open = v.state === 'open', lit = v.bar ? '#4fc3f7' : '#ffc83d';
+    const lvl = levelOf(v), h = heightOf(v);
     const top = ground - h;
     let t = rect(x, top, TW, h, open ? '#26324a' : v.state === 'closed' ? '#151b27' : '#1c2432');
     for (let wy = top + 2; wy < ground - 1; wy += 3)
@@ -2496,21 +2499,28 @@ function renderPizzaSkyline(states) {
       if (inside(x + .5, y + .5, 1) && !inside(x + .5, y + .5, .45)) g += rect(x, y, 1, 1, '#9aa6b4');
     return g;
   };
-  const head = (x0, y0) => pentagon(x0 + 6, y0 + GROUND - 6.5, 5.5) + text(x0 + 6, y0 + GROUND + 4.6, '五角大廈', '#98a4b8');
-  const row = (list, x0, y0, step = STEP) => list.map((it, i) => tower(x0 + i * step, y0, it)).join('');
+  const head = (x0, ground) => pentagon(x0 + 6, ground - 6.5, 5.5) + text(x0 + 6, ground + 4.6, '五角大廈', '#98a4b8');
+  const row = (list, x0, ground, step = STEP) => list.map((it, i) => tower(x0 + i * step, ground, it)).join('');
   let W, H;
   if (stack) {
     // Phones: rows of 3 pizza shops, then the bars, wider spacing so names do not collide.
     const rows = [pizza.slice(0, 3), pizza.slice(3), bars].filter(r => r.length), S = 18;
-    W = 15 + Math.max(...rows.map(r => r.length)) * S; H = ROW * rows.length;
-    out = head(0, 0) + rows.map((r, i) => row(r, 15, i * ROW, S) + rect(0, i * ROW + GROUND, W, 1, '#3d4b6b')).join('');
+    // Each row is only as tall as its tallest tower (same height scale everywhere), so short rows leave no empty band.
+    W = 15 + Math.max(...rows.map(r => r.length)) * S;
+    let y = 0;
+    rows.forEach((r, i) => {
+      const ground = y + Math.max(i === 0 ? 14 : 0, ...r.map(([, v]) => needOf(v)));
+      out += (i === 0 ? head(0, ground) : '') + row(r, 15, ground, S) + rect(0, ground, W, 1, '#3d4b6b');
+      y = ground + 8;
+    });
+    H = y;
   } else {
     const xb = 15 + pizza.length * STEP + 6;
     W = xb + bars.length * STEP; H = ROW;
-    out = head(0, 0) + row(pizza, 15, 0) + rect(xb - 4, TOP + 6, 1, GROUND - TOP - 6, '#2a3550') + row(bars, xb, 0)
+    out = head(0, GROUND) + row(pizza, 15, GROUND) + rect(xb - 4, TOP + 6, 1, GROUND - TOP - 6, '#2a3550') + row(bars, xb, GROUND)
         + rect(0, GROUND, W, 1, '#3d4b6b');
   }
-  el.innerHTML = `<svg viewBox="-1 0 ${W + 2} ${H}" shape-rendering="crispEdges" aria-hidden="true">${out}</svg>`;
+  el.innerHTML = `<svg viewBox="-2.5 0 ${W + 3.5} ${H}" shape-rendering="crispEdges" aria-hidden="true">${out}</svg>`;
   if (!el.dataset.watch && 'ResizeObserver' in window) {
     el.dataset.watch = '1';
     let was = stack;
