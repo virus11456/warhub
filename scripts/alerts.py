@@ -40,8 +40,9 @@ def _on(name, default=True):
 
 DIGEST_EVERY_HOURS  = max(1, _int("DIGEST_EVERY_HOURS", 1))   # 摘要去重時段（小時）
 ALERT_ESCALATION    = _on("ALERT_ESCALATION", True)          # 等級升高
-ALERT_PIZZA         = _on("ALERT_PIZZA", True)               # 披薩爆量
+ALERT_PIZZA         = _on("ALERT_PIZZA", True)               # 披薩店連續兩輪偏忙／爆量（只送站長）
 ALERT_HOTSPOT       = _on("ALERT_HOTSPOT", True)             # 火點激增
+PIZZA_SURGE_COOLDOWN_HOURS = max(1, _int("PIZZA_SURGE_COOLDOWN_HOURS", 6))
 ALERT_REGION_JUMP   = _on("ALERT_REGION_JUMP", True)         # 地區一輪內跳升兩級以上到 HIGH+（只送站長）
 REGION_JUMP_COOLDOWN_HOURS = max(1, _int("REGION_JUMP_COOLDOWN_HOURS", 6))
 REGION_ORDER = ["WATCH", "ELEVATED", "HIGH", "CRITICAL"]
@@ -212,20 +213,51 @@ def build_escalation(data: dict, old_level: str) -> str:
     ).strip()
 
 
-def build_pizza_alert(data: dict, shops: list) -> str:
+def pizza_hot_shops(shops) -> list | None:
+    """Shops reading busy/spike against their usual hour on a live value; None when no shop has a live value
+    (missing data must not cancel or confirm anything)."""
+    live = [s for s in shops or [] if isinstance(s, dict) and _valid_number(s.get("busyness"), 100)]
+    if not live:
+        return None
+    return [s for s in live if s.get("status") in ("busy", "spike")]
+
+
+def pizza_surge(shops, prev_notify, now):
+    """
+    披薩店人流異常：兩家以上偏忙／爆量，或任一家 EXTREME，且連續兩輪成立才通知（一輪可能是午餐尖峰或一次團體訂位）。
+    無任何即時值的輪次不取消也不確認待確認；回落就取消。同一事件 PIZZA_SURGE_COOLDOWN_HOURS 內不重複。
+    回傳 (要通知的店家 or None, pending)。
+    """
+    pending = (prev_notify or {}).get("pizza_pending")
+    hot = pizza_hot_shops(shops)
+    if hot is None:
+        return None, pending
+    surge = len(hot) >= 2 or any((s.get("spike_magnitude") or "").upper() == "EXTREME" for s in hot)
+    if not surge:
+        return None, None
+    last = _iso((prev_notify or {}).get("pizza_alerted"))
+    if last is not None and now - last < timedelta(hours=PIZZA_SURGE_COOLDOWN_HOURS):
+        return None, None
+    if not pending:
+        return None, {"since": now.isoformat(), "shops": [s.get("name") for s in hot]}
+    return hot, pending
+
+
+def build_pizza_alert(shops: list, data: dict) -> str:
+    """Owner-only message: each hot shop with live vs usual, the bar context, and that this is not evidence."""
     now = datetime.now(timezone.utc).strftime("%H:%M UTC")
-    names = "、".join(s.get("name", "?") for s in shops[:4]) or "多家"
-    top = max(shops, key=lambda s: s.get("percentage_of_usual") or 0)
-    pct = round(top.get("percentage_of_usual") or 0)
-    return (
-        f"🍕 *WARHUBS 異常：五角大廈披薩爆量*\n"
-        f"{now}\n\n"
-        f"Pentagon 周邊披薩店下班後仍爆滿（EXTREME）：{names}\n"
-        f"最高達平時 *{pct}%*\n\n"
-        f"（人流異常並非軍事行動證據）\n"
-        f"WPI 有效權重：{_fmt_coverage((data.get('score') or {}).get('coverage'))}（非全站資料完整率） · 未校準為開戰機率\n"
-        f"🔗 {SITE}"
-    ).strip()
+    lines = ["🍕 *WARHUBS 披薩人流異常（連續兩輪）*", now, ""]
+    for s in sorted(shops, key=lambda x: x.get("percentage_of_usual") or 0, reverse=True)[:6]:
+        tag = "🔴爆量" if s.get("status") == "spike" else "🟠偏忙"
+        usual = s.get("usual_now")
+        lines.append(f"• {s.get('name', '?')}：{tag} 現在 {s['busyness']}%"
+                     + (f"／平常 {usual}%（{s.get('percentage_of_usual')}%）" if _valid_number(usual, 100) else "／缺平時比較值"))
+    bars = data.get("bars") or {}
+    delta = bars.get("avg_delta")
+    if bars.get("available") and isinstance(delta, (int, float)) and not isinstance(delta, bool) and math.isfinite(delta):
+        lines += ["", f"🍺 附近酒吧：比平常 {bars['avg_delta']:+.0f} 個百分點（{bars.get('open_count')}/{bars.get('total')} 家有即時值）"]
+    lines += ["", "人流變動不是軍事行動證據；天氣、球賽、假日都會影響。", f"🔗 {SITE}"]
+    return "\n".join(lines).strip()
 
 
 def build_hotspot_alert(data: dict, now_cnt: int, prev_cnt: int) -> str:
@@ -509,7 +541,8 @@ async def run_notifications(data: dict, prev_notify: dict | None = None,
     if digest_only:
         # A saved-snapshot digest must not consume or replay event edges.
         for key in ("level", "pizza_extreme", "hotspots", "hotspot_counter_version",
-                    "source_down_since", "source_alerted", "region_levels", "region_alerted", "region_pending"):
+                    "source_down_since", "source_alerted", "region_levels", "region_alerted", "region_pending",
+                    "pizza_pending", "pizza_alerted"):
             if key in prev_notify:
                 new_notify[key] = prev_notify[key]
             else:
@@ -540,8 +573,6 @@ async def run_notifications(data: dict, prev_notify: dict | None = None,
             and LEVEL_ORDER.index(new_level) > LEVEL_ORDER.index(prev_level):
         alert_msgs.append(build_escalation(data, prev_level))
 
-    if not digest_only and score.get("experimental") is False and ALERT_PIZZA and has_extreme and not prev_notify.get("pizza_extreme"):
-        alert_msgs.append(build_pizza_alert(data, extreme_shops))
 
     prev_hs = prev_notify.get("hotspots", 0) or 0
     if not digest_only and ALERT_HOTSPOT and prev_notify.get("hotspot_counter_version") == 2 and hs_cnt is not None and hs_cnt >= HOTSPOT_SURGE_MIN and prev_hs > 0 \
@@ -564,6 +595,19 @@ async def run_notifications(data: dict, prev_notify: dict | None = None,
         new_notify["region_levels"] = region_levels
         new_notify["region_alerted"] = region_alerted
         new_notify["region_pending"] = region_pending
+
+    # 3b) 披薩人流異常：只送站長個人 chat；連續兩輪才送，送達才記冷卻
+    pizza_sent = {}
+    if not digest_only:
+        hot, pizza_pending = pizza_surge(data.get("pizza"), prev_notify, now)
+        pizza_alerted = prev_notify.get("pizza_alerted")
+        if ALERT_PIZZA and hot:
+            pizza_sent = await _send_all([build_pizza_alert(hot, data)], new_level,
+                                         tg_chats=personal, pacer=pacer, discord=False)
+            if pizza_sent and all(pizza_sent.values()):
+                pizza_alerted, pizza_pending = now.isoformat(), None
+        new_notify["pizza_pending"] = pizza_pending
+        new_notify["pizza_alerted"] = pizza_alerted
 
     # 4) 資料來源中斷／恢復：只送站長個人 chat，不送公開頻道與 Discord
     outage = {}
@@ -601,5 +645,6 @@ async def run_notifications(data: dict, prev_notify: dict | None = None,
     new_notify["delivery_version"] = 1
     new_notify["delivery"] = {"checked_at": now.isoformat(), "alerts": alerts, "digest": digest,
                               **({"source_outage": outage} if outage else {}),
-                              **({"region_jump": region_sent} if region_sent else {})}
+                              **({"region_jump": region_sent} if region_sent else {}),
+                              **({"pizza_surge": pizza_sent} if pizza_sent else {})}
     return new_notify
