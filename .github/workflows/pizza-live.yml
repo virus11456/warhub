@@ -20,6 +20,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # watchdog: start a backup full update when the external scheduler has stopped
 
 concurrency:
   group: pizza-live-${{ (inputs.relay_minutes || 0) > 0 && 'relay' || 'single' }}
@@ -46,6 +47,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           ALERT_PIZZA: ${{ vars.ALERT_PIZZA }}
           RELAY_MINUTES: ${{ inputs.relay_minutes || 0 }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name  "warhub-bot"
           git config user.email "localhost20000@gmail.com"
@@ -54,13 +56,18 @@ jobs:
             started=$(date +%s)
             git fetch -q origin main && git reset -q --hard origin/main
             python scripts/fetch_data.py || echo "pizza update failed this round"
-            if ! git diff --quiet -- data/; then
+            # Backup for the external scheduler: data older than 3 hours starts a full update from here.
+            python scripts/collection_watchdog.py || echo "watchdog check failed this round"
+            if [ -n "$(git status --porcelain -- data/)" ]; then
               python scripts/pizza_merge.py save --state /tmp/pizza-state.json
+              rm -f /tmp/watchdog.json; [ -f data/watchdog.json ] && cp data/watchdog.json /tmp/watchdog.json
               for i in 1 2 3 4 5; do
                 git fetch -q origin main && git reset -q --hard origin/main
                 # Only the pizza fields go onto the newest snapshot, so a full run's data is never rolled back.
                 python scripts/pizza_merge.py apply --state /tmp/pizza-state.json
+                [ -f /tmp/watchdog.json ] && cp /tmp/watchdog.json data/watchdog.json
                 git add data/data.json data/venue_hours.json
+                [ -f data/watchdog.json ] && git add data/watchdog.json
                 if git diff --staged --quiet; then break; fi
                 git commit -q -m "data: pizza update $(date -u +'%Y-%m-%dT%H:%MZ')"
                 if git push -q origin HEAD:main; then echo "pushed pizza update"; break; fi
