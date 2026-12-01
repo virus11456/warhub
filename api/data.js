@@ -37,6 +37,16 @@ export function slim(payload) {
   return out;
 }
 
+// The page reads only the last few days of history (24h trend arrows, 7-day region sparklines)
+// and these keys; the full 31-day file with aircraft counts stays in the repository.
+const HISTORY_KEYS = ['ts', 'model_version', 'combined', 'regions', 'regions_shown', 'score_basis'];
+export function slimHistory(rows, now = Date.now()) {
+  if (!Array.isArray(rows)) return rows;
+  const cutoff = now - 8 * 86400000;
+  return rows.filter(h => h && Date.parse(h.ts) >= cutoff)
+    .map(h => Object.fromEntries(HISTORY_KEYS.filter(k => k in h).map(k => [k, h[k]])));
+}
+
 export default async function handler(req, res) {
   const f = String((req.query && req.query.f) || 'data.json');
   if (!ALLOW.has(f)) { res.status(400).json({ error: 'file not allowed' }); return; }
@@ -65,7 +75,7 @@ export default async function handler(req, res) {
     }
     const payload = await gh.json();
     if (f === "data.json" && (!payload || !payload.updated_at)) throw new Error("invalid data snapshot");
-    const body = JSON.stringify(f === 'data.json' ? slim(payload) : payload);
+    const body = JSON.stringify(f === 'data.json' ? slim(payload) : f === 'history.json' ? slimHistory(payload) : payload);
     res.setHeader("X-Warhub-Source", "github");
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     // CDN 快取 60 秒（避免每次請求都打 GitHub API），過期後背景更新

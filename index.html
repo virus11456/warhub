@@ -31,7 +31,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preload" href="/fonts/cubic11-subset.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=IBM+Plex+Sans:wght@300;400;500&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #0b0f14;
@@ -2169,6 +2169,7 @@
 
 </div><!-- /.osint-adv-grid -->
 
+  <div id="md-sentinel" aria-hidden="true"></div>
   <!-- 📉 避險群聚熱度 & 經濟指標長期趨勢（讀 data/metrics_daily.json）-->
   <section class="card" id="md-wrap" style="margin:1.5rem 0;display:none">
     <div class="section-title win-bar">📉 避險群聚熱度 & 經濟指標長期趨勢</div>
@@ -2829,7 +2830,13 @@ async function fetchRealPizzaData() {
     htmlWpiRender();
 
     const historyRequest=wLoad('history.json');
-    const metricsRequest=wLoad('metrics_daily.json');
+    // 長期指標在頁面最下方：捲到附近才下載（約 84KB）
+    const metricsRequest=new Promise(function(resolve){
+      var spot=document.getElementById('md-sentinel');
+      if(!spot||!('IntersectionObserver' in window)) return resolve(wLoad('metrics_daily.json'));
+      var io=new IntersectionObserver(function(es){ if(es.some(function(e){return e.isIntersecting;})){ io.disconnect(); resolve(wLoad('metrics_daily.json')); } },{rootMargin:'800px 0px'});
+      io.observe(spot);
+    });
     void (async()=>{
     // 歷史趨勢（供地區/WPI 趨勢箭頭）
     try {
@@ -2837,14 +2844,16 @@ async function fetchRealPizzaData() {
       if (hres && hres.ok) WW_HISTORY = (await hres.json()).filter(h => h.model_version === 'wpi-4.0');
     } catch(err) { console.warn('[WARHUBS] history fetch error:', err.message); }
 
+      if(json.regions){renderRegions(json.regions);}renderPizzaRadar(json);
+    })().catch(err=>console.warn('[WARHUBS] history render error:',err.message));
+
     // 每日指標長期封存（避險群聚 & 經濟指標趨勢）
+    void (async()=>{
     try {
       let mres = await metricsRequest;
       if (mres && mres.ok) { MD_JSON = await mres.json(); Object.values(MD_JSON.days || {}).forEach(d=>{ if(d.model_version !== 'wpi-4.0') {d.combined=null;d.poly=null;d.regions={};} }); renderMetricsHist(); }
     } catch(err) { console.warn('[WARHUBS] metrics_daily fetch error:', err.message); }
-
-      if(json.regions){renderRegions(json.regions);}renderPizzaRadar(json);
-    })().catch(err=>console.warn('[WARHUBS] history render error:',err.message));
+    })();
 
     // Footer status indicator (在頁尾顯示「上次成功更新」)
     const tsEl = document.getElementById('last-update-ts');
@@ -4320,7 +4329,7 @@ const WarGlobe = (function(){
       placed.push({x0:rp.x-rw/2,y0:ry-15,x1:rp.x+rw/2,y1:ry+4}); }
     const showRank = zoom>=2.1?7 : zoom>=1.65?5 : zoom>=1.25?4 : zoom>=0.95?3 : 2;
     ctx.textAlign='center'; ctx.textBaseline='middle';
-    ctx.font="10px 'Share Tech Mono','Noto Sans TC',sans-serif";
+    ctx.font="11px 'Cubic 11','Noto Sans TC',monospace";
     for(let k=0;k<WGLOBE_LABELS.length;k++){ const c=WGLOBE_LABELS[k];
       if(c[2]>showRank) continue;
       const p=proj(c[0],c[1]); if(p.c<0.24) continue;
@@ -4338,7 +4347,7 @@ const WarGlobe = (function(){
       ctx.globalAlpha=Math.min(1,0.4+p.c);
       ctx.strokeStyle=rg.color; ctx.lineWidth=2.2; ctx.beginPath(); ctx.arc(p.x,p.y,rad,0,7); ctx.stroke();
       ctx.fillStyle=rg.color; ctx.beginPath(); ctx.arc(p.x,p.y,2.4,0,7); ctx.fill();
-      ctx.font="bold 15px 'Orbitron',monospace"; ctx.lineWidth=3.5; ctx.strokeStyle='#050a11';
+      ctx.font="16px 'Cubic 11',monospace"; ctx.lineWidth=3.5; ctx.strokeStyle='#050a11';
       const lbl=rg.name+' '+rg.score;
       ctx.strokeText(lbl,p.x,p.y-rad-6); ctx.fillStyle=rg.color; ctx.fillText(lbl,p.x,p.y-rad-6);
       ctx.globalAlpha=1;

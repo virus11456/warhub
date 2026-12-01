@@ -37,3 +37,14 @@ test('data.json drops server-only bookkeeping but keeps what the page reads',asy
   global.fetch=async()=>({ok:true,json:async()=>({translation_cache:1,_notify:2})});
   const h=response();await handler({query:{f:'history.json'}},h);assert.deepEqual(h.body,{translation_cache:1,_notify:2});
 });
+
+test('history for the page keeps 8 days and the keys the page reads', async () => {
+  const { slimHistory } = await import('../api/data.js');
+  const now = Date.parse('2026-12-01T00:00:00Z');
+  const rows = [{ ts: '2026-11-20T00:00+00:00', regions: { a: 1 } },
+    { ts: '2026-11-30T00:00+00:00', model_version: 'wpi-4.0', combined: 30, regions: { a: 2 }, regions_shown: { a: 3 },
+      score_basis: { combined: ['p'] }, avi: { t: 1 }, poly: 9 }];
+  assert.deepEqual(slimHistory(rows, now), [{ ts: '2026-11-30T00:00+00:00', model_version: 'wpi-4.0', combined: 30,
+    regions: { a: 2 }, regions_shown: { a: 3 }, score_basis: { combined: ['p'] } }]);
+  assert.deepEqual(slimHistory({ x: 1 }, now), { x: 1 });
+});
