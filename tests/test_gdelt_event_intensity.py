@@ -262,5 +262,31 @@ class RuleVersionTests(unittest.TestCase):
         self.assertEqual(out['mideast']['baseline_samples'], 13)
 
 
+class PreviousRuleFallbackTests(unittest.TestCase):
+    def test_counts_keep_the_previous_rule_in_parallel(self):
+        counts = gei.count_articles([[event(1, 8, a1='YEM', a2='SAU'), event(2, 5, a1='IRN')]])
+        self.assertEqual((counts['region_articles']['mideast'], counts['region_articles_previous']['mideast']), (13, 5))
+        row = gei.sample(counts, NOW - timedelta(hours=2), NOW)
+        self.assertEqual(row['region_articles_previous'], {'mideast': 5})
+
+    def test_widened_region_scores_under_previous_rule_until_ready(self):
+        old = series(14, region=10)                                      # version 1 samples (Iran/Israel only)
+        latest = dict(old[-1], window_end=(NOW + timedelta(hours=2)).isoformat(),
+                      region_articles=dict.fromkeys(gei.REGION_RULES, 30), region_articles_previous={'mideast': 20},
+                      rule_versions={k: gei.rule_version(k) for k in gei.REGION_RULES})
+        out = gei.regional_metrics(old + [latest], NOW + timedelta(hours=2), fresh=True)
+        m = out['mideast']
+        self.assertEqual((m['definition'], m['region_articles'], m['baseline_samples']), ('previous_rule', 20, 14))
+        self.assertIsNotNone(m['score'])                                 # 20 now vs about 10 usual: above 50
+        self.assertGreater(m['score'], 50)
+
+    def test_switches_to_widened_rule_once_its_baseline_is_ready(self):
+        rows = [dict(r, rule_versions={k: gei.rule_version(k) for k in gei.REGION_RULES},
+                     region_articles_previous={'mideast': 5}) for r in series(14)]
+        m = gei.regional_metrics(rows, NOW, fresh=True)['mideast']
+        self.assertNotIn('definition', m)
+        self.assertEqual(m['region_articles'], 10)
+
+
 if __name__ == '__main__':
     unittest.main()
