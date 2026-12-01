@@ -144,3 +144,5 @@ GDELT DOC API 對共用 IP（GitHub runner 及雲端主機）第一個請求即�
 
 
 2026-12-01 載入速度：`/api/data?f=history.json` 經 `api/data.js` 的 `slimHistory` 只回最近 8 天、只留 ts／model_version／combined／regions／regions_shown／score_basis（約 207KB → 41KB）；repository 內 history.json 仍保存完整 31 天，不刪歷史。前台長期指標 metrics_daily.json 改為捲到 #md-sentinel 前 800px 才請求，不擋地區重繪。若前台新增讀 history 的欄位或需要超過 8 天，須同步改 HISTORY_KEYS／天數與 tests/test_api.mjs。
+
+2026-12-01 熱戰標示：index.html 的 `HOT_WARS`（以地區 key 為索引，含 since、checked、note）在最需要注意、地區排行與地區卡名稱旁顯示「⚔ 熱戰中」。人工維護、不由爬蟲判斷，也不改分數、等級或排序。目前只列 ukraine。停火生效或戰事結束時移除或改註記，並更新 checked；新增地區前先以多個來源確認實際交火仍在持續。tests/test_frontend.cjs 驗證只有列入的地區出現標示。
