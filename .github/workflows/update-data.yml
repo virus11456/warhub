@@ -29,6 +29,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # start the pizza relay (pizza-live.yml) after each run
 
 concurrency:
   group: update-data
@@ -139,7 +140,10 @@ jobs:
             # 回捲——修正先前 git reset --soft + git add data/ 會連帶提交過時樹的問題。
             rm -rf /tmp/newdata && cp -r data /tmp/newdata
             git reset --hard origin/main
+            # The pizza relay may have committed a newer pizza reading while this run collected: keep it.
+            python scripts/pizza_merge.py save --state /tmp/remote-pizza.json
             rm -rf data && cp -r /tmp/newdata data
+            python scripts/pizza_merge.py apply --state /tmp/remote-pizza.json
             # 防覆蓋守門員：把遠端已累積的歷史聯集回工作區，避免舊 checkout 的 run
             # 把較完整的累積歷史（如回填的共軍架次舊日期）蓋掉。
             # A failed history guard must stop publication, not silently bypass preservation.
@@ -213,3 +217,15 @@ jobs:
           WARHUB_NO_NOTIFY: ${{ inputs.quiet && '1' || '0' }}
           DIGEST_EVERY_HOURS: ${{ vars.DIGEST_EVERY_HOURS }}
         run: python3 scripts/notification_status.py --data data/data.json
+
+      - name: Start the hourly pizza relay
+        # GitHub's own schedule rarely fires here; each Update data run (started by the owner's external
+        # scheduler about every 2–3 hours) starts a relay that runs the pizza update about hourly until the next one.
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/pizza-live.yml/dispatches" \
+            -f ref=main -f 'inputs[relay_minutes]=175' && echo "pizza relay started"
+
