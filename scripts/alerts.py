@@ -119,13 +119,28 @@ def _region_week_range(history, key, end, no_market=False):
     return (min(vals), max(vals)) if len(vals) >= 2 else None
 
 
+def hot_wars(path=None):
+    """{region key: 'war'|'ceasefire'} from the site's HOT_WARS list in index.html (single source of truth,
+    maintained by hand / the weekly war-status check); {} when the file or list cannot be read."""
+    try:
+        text = Path(path or Path(__file__).resolve().parent.parent / "index.html").read_text(encoding="utf-8")
+        block = re.search(r"const HOT_WARS = \{(.*?)\n\};", text, re.S)
+        return dict(re.findall(r"^\s*(\w+):\s*\{\s*kind:\s*'(war|ceasefire)'", block.group(1), re.M)) if block else {}
+    except (OSError, AttributeError):
+        return {}
+
+
 def _fmt_regions(regions, data=None, history=None):
     """有分數的地區寫等級、分數、7 天高低與主要新聞（與網站一致）；資料問題另外註明。
     沒有分數的地區列出各來源狀態，不把缺分數說成缺觀測。"""
     data = data or {}
     end = _iso(data.get("updated_at"))
     lines = []
-    for r in (regions or [])[:5]:
+    wars = hot_wars()
+    # Same order as the site's ranking: scored regions by score (high first), unscored ones last.
+    ordered = sorted((r for r in (regions or []) if isinstance(r, dict)),
+                     key=lambda r: -(r['score'] if _valid_number(r.get('score'), 100) else -1))
+    for r in ordered[:5]:
         key = r.get('key')
         factors = r.get('factors') or {}
         parts = []
@@ -155,7 +170,8 @@ def _fmt_regions(regions, data=None, history=None):
             if factors.get('no_market'):
                 problems.insert(0, '無市場題目')
             week = _region_week_range(history, key, end, bool(factors.get('no_market')))
-            line = f"  • {r.get('name', '?')} {round(score)}（{REGION_ZH[level]}）"
+            tag = {'war': ' ⚔熱戰中', 'ceasefire': ' 停火中'}.get(wars.get(key), '')
+            line = f"  • {r.get('name', '?')}{tag} {round(score)}（{REGION_ZH[level]}）"
             line += f" · 7 天 {round(week[0])}–{round(week[1])}" if week else ""
             line += f"（{'；'.join(problems)}）" if problems else ""
             delta = factors.get('gdelt_delta')
@@ -215,11 +231,13 @@ def _fmt_pizza_shops(shops, health=None):
     fresh = [shop for shop in shops if not _source_problem(shop)]
     live = [shop for shop in fresh if shop.get("is_open") is True
             and _valid_number(shop.get("busyness"), 100)
-            and shop.get("status") in ("quiet", "normal", "busy", "spike")]
+            and shop.get("status") in ("quiet", "normal", "busy", "spike", "after_hours")]
     closed = sum(shop.get("is_open") is False for shop in fresh)
     missing = len(shops) - len(live) - closed
-    hot = [shop for shop in live if shop.get("status") in ("spike", "busy")]
+    hot = [shop for shop in live if shop.get("status") in ("spike", "busy", "after_hours")]
     summary = f"   有效即時人流 {len(live)}/{len(shops)} 家；已知未營業 {closed} 家；缺值或過期 {missing} 家"
+    if not live and closed == len(shops):
+        return f"   {closed} 家都已打烊（依營業時間），目前沒有即時人流"
     if not live:
         # 沒有即時值時，至少給平常這時段的人潮（資料時間的華府小時；與網站一致，明確標示不是即時）
         usual = [shop["usual_now"] for shop in shops if _valid_number(shop.get("usual_now"), 100)]
@@ -232,7 +250,8 @@ def _fmt_pizza_shops(shops, health=None):
     lines = [summary]
     for shop in hot[:6]:
         pct = shop.get("percentage_of_usual")
-        tag = "🔴爆量" if shop.get("status") == "spike" else "🟠偏忙"
+        tag = ("🔴爆量" if shop.get("status") == "spike" else "🌙打烊時間仍有人流" if shop.get("status") == "after_hours"
+               else "🟠偏忙")
         extra = f"（達平時 {round(pct)}%）" if _valid_number(pct) else "（缺平時比較值）"
         lines.append(f"   {tag} {shop.get('name','?')}　忙碌度 {shop['busyness']:g}%{extra}")
     return "\n".join(lines)
