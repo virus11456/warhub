@@ -63,7 +63,15 @@ body.theme-8bit header {
 body.theme-8bit .header-inner { max-width:1280px; height:auto !important; min-height:58px; flex-wrap:wrap; gap:6px 14px; padding:6px 0; }
 body.theme-8bit .hdr-left, body.theme-8bit .header-status { flex-wrap:wrap; row-gap:6px; }
 body.theme-8bit .header-status { margin-left:auto; }
-@media (max-width:1440px) { body.theme-8bit .hdr-left .network-links { display:none !important; } }
+@media (max-width:1760px) { body.theme-8bit .hdr-left .network-links { display:none !important; } }
+/* Desktop: the top row never wraps (wider system fonts used to push the clock block onto a row of its own). */
+@media (min-width:901px) {
+  body.theme-8bit .header-inner { flex-wrap:nowrap; }
+  body.theme-8bit .hdr-left { flex:1 1 auto; min-width:0; flex-wrap:nowrap; overflow:hidden; }
+  body.theme-8bit .header-status { flex:none; flex-wrap:nowrap; white-space:nowrap; }
+  body.theme-8bit .live-lbl { display:none; }   /* the badge next to it already says the same */
+}
+@media (min-width:901px) and (max-width:1180px) { body.theme-8bit .hdr-left .logo-sub { display:none; } }
 @media (max-width:1180px) { body.theme-8bit #clock .clk:not(:first-child) { display:none; } body.theme-8bit .logo .logo-sub { display:none; } }
 body.theme-8bit .logo { font-family:var(--f-num) !important; font-size:18px !important; color:var(--text-primary) !important; letter-spacing:1px !important; }
 body.theme-8bit .logo span:not(.logo-sub) { color:var(--accent2) !important; }
@@ -292,11 +300,9 @@ body.theme-8bit :is(#pizza-card,#hero-board,#taiwan-insight-card,#news-card,#air
   body.theme-8bit .ticker-wrap { height:30px !important; }
   body.theme-8bit .ticker-label { font-size:11px !important; padding:0 8px !important; }
 }
-@media (max-width:900px) {
-  body.theme-8bit header { transition:transform .18s steps(3,end); will-change:transform; }
-  body.theme-8bit.hdr-compact header { transform:translateY(calc(-1 * var(--hdr-row,0px))); }
-}
-@media (max-width:900px) and (prefers-reduced-motion:reduce) { body.theme-8bit header { transition:none; } }
+body.theme-8bit header { transition:transform .18s steps(3,end); will-change:transform; }
+body.theme-8bit.hdr-compact header { transform:translateY(calc(-1 * var(--hdr-row,0px))); }
+@media (prefers-reduced-motion:reduce) { body.theme-8bit header { transition:none; } }
 /* Sticky header needs a non-scrolling ancestor: clip (not hidden) still prevents sideways scroll. */
 html:has(body.theme-8bit), body.theme-8bit { overflow-x:clip !important; }
 body.theme-8bit header { height:auto !important; }
