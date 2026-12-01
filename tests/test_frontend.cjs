@@ -36,6 +36,16 @@ assert.equal(experimental.parentElement.className,'container');
 const pizzaCard=d.querySelector('#pizza-card');
 assert.equal(pizzaCard.parentElement.firstElementChild,pizzaCard);
 assert.ok(!experimental.contains(pizzaCard));
+// Pizza chart: one shop day runs 06:00 to 04:59 Washington time, so an evening past midnight stays together.
+{const w=d.defaultView;
+ const R=[['2026-12-01T02:05:00Z',45],['2026-12-01T04:05:00Z',100],['2026-12-01T06:05:00Z',80]].map(([at,v])=>({at,v}));
+ const week={};for(let i=0;i<7;i++)week[i]=Array.from({length:24},(_,h)=>h>=6?40:null);
+ const parts=R.map(r=>w.shopDayParts(r.at));
+ assert.deepEqual(parts.map(x=>[x.date,x.idx]),[['2026-11-30',21],['2026-11-30',23],['2026-11-30',25]]);
+ const html=w.pizzaHourlyChart({hourly_24h:R,recorded_at:R[2].at,usual_week:week},'#f00',R[2].at);
+ assert.match(html,/今天 3 次實測 · 最高 100%（23:00，平常 40%）/);
+ const next=w.pizzaHourlyChart({hourly_24h:R,recorded_at:R[2].at,usual_week:week},'#f00','2026-12-01T11:00:00Z');
+ assert.doesNotMatch(next,/pizza-today/,'after 05:00 a new shop day starts');}
 // Section nav: every link targets an existing section, pizza first.
 {const navLinks=[...d.querySelectorAll('#sec-nav a')];assert.ok(navLinks.length>=6);
  assert.equal(navLinks[0].getAttribute('href'),'#pizza-card');

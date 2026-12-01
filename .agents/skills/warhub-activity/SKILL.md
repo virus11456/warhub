@@ -81,3 +81,5 @@ research/pizza-reviews.json 保存版本化重大行動定義與逐事件審核�
 - 驗證：tests/test_popular_times.py（打烊後保留與寬限、時段間隔、每月營業時間、快速更新只寫披薩欄位、合併不回捲）、tests/test_venue_hours.py（Apify 營業時間、全部打烊判斷）。
 
 2026-12-01 披薩接力觸發：GitHub 排程在此 repo 幾乎不觸發（pizza-live 的 :53 cron 上線 5 小時 0 次；Update data 也主要靠站長外部 cron-job.org 以 workflow_dispatch 約每 2–3 小時觸發）。改為 Update data 每輪結束（always）以 GITHUB_TOKEN dispatch `pizza-live.yml`（relay_minutes=175）：同一個 job 每 55 分鐘跑一次快速更新，直到時間到或下一輪 Update data 開新的接力（concurrency pizza-live-relay、cancel-in-progress）。cron 保留為單次備援（pizza-live-single 組）。接力與 Update data 不同組，因此 Update data 提交時先用 `pizza_merge.py save/apply` 把遠端較新的披薩欄位保留下來，不被本輪較舊的披薩資料蓋回。repo 為公開，Actions 等待時間不計費。
+
+2026-12-01 披薩今日走勢（使用者選的優化）：前台 `pizzaHourlyChart` 以「店家日」畫圖：華府 06:00 到隔天 04:59 算同一天（`shopDayParts`，SHOP_DAY_START＝5），跨午夜的晚間讀數連成一張圖，午夜後的小時畫在 24–28、標示 0–4；平常值午夜後取隔天那一列（Google 常只給 6–23 點，缺就不畫）。圖下加一行「今天 N 次實測 · 最高 X%（HH:00，平常 Y%）」。讀數來自既有 hourly_24h（每次付費抓取一筆，晚間約每小時），不增加抓取。驗證：tests/test_frontend.cjs。
