@@ -1271,7 +1271,7 @@
 
 </style>
 <link rel="stylesheet" href="/i18n.css?v=20260916b">
-<script src="/i18n.js?v=20261201d" defer></script>
+<script src="/i18n.js?v=20261201e" defer></script>
 <script src="/cross-context.js"></script>
 <script src="/three-scenes.js?v=20261029b" defer></script>
 <script src="/kalshi-markets.js?v=20260923a" defer></script>
@@ -3066,6 +3066,16 @@ function regionShownNote(r, observation) {
 }
 
 // 首屏：分數最高的地區（說明為什麼）＋ 五區排行。只讀 renderRegions 拿到的資料，不改分數。
+/* 已在實際交戰的地區（人工維護，不影響分數）。checked＝最後核對日；停火或結束時移除或改註記。 */
+const HOT_WARS = {
+  ukraine: { since: '2022-02-24', checked: '2026-12-01', note: '2022 年 2 月 24 日俄軍全面入侵至今，前線仍每天交火' },
+};
+function hotWarTag(key, short = false) {
+  const w = HOT_WARS[key];
+  if (!w) return '';
+  const tip = `${w.note}（最後核對 ${w.checked}）。這是事實標示，不改變觀察分數。`;
+  return `<span class="war-tag" title="${escapeHtml(tip)}">⚔ ${short ? '熱戰' : '熱戰中'}</span>`;
+}
 function renderHeroBoard(regions) {
   const top = document.getElementById('hb-top'), rank = document.getElementById('hb-rank'), note = document.getElementById('hb-rank-note');
   if (!top || !rank) return;
@@ -3081,7 +3091,7 @@ function renderHeroBoard(regions) {
   const { r: first, o } = rows[0], st = style(first), score = Math.round(o.score);
   top.innerHTML = `<div class="hb-top" style="--c:${st.color}">
       <div class="hb-score">${score}</div>
-      <div><div class="hb-name">${first.flag} ${escapeHtml(first.name)} <span class="chip">${st.zh}</span></div>
+      <div><div class="hb-name">${first.flag} ${escapeHtml(first.name)} ${hotWarTag(first.key)}<span class="chip">${st.zh}</span></div>
         <div class="hp-scale" style="margin-top:8px"><span>${trendArrow(first.score, first.key) || '&nbsp;'}</span><span>${regionShownNote(first, o).replace(/^ · /, '')}</span></div></div>
       <div style="grid-column:1/-1;margin-top:12px"><div class="hp"><i style="--w:${score}%"></i></div>
         <div class="hp-scale"><span>0</span><span>25</span><span>45</span><span>65</span><span>100</span></div></div>
@@ -3089,10 +3099,11 @@ function renderHeroBoard(regions) {
     </div>`;
   rank.innerHTML = rows.map(({ r, o }) => {
     const s = style(r), v = Math.round(o.score);
-    return `<a class="hb-row" href="#region-board" style="--c:${s.color}"><span>${r.flag} ${escapeHtml(r.name)}</span><div class="hp sm"><i style="--w:${v}%"></i></div><b>${v}</b><span class="lv">${s.zh}</span></a>`;
+    return `<a class="hb-row" href="#region-board" style="--c:${s.color}"><span>${r.flag} ${escapeHtml(r.name)}${hotWarTag(r.key, true)}</span><div class="hp sm"><i style="--w:${v}%"></i></div><b>${v}</b><span class="lv">${s.zh}</span></a>`;
   }).join('');
   const missing = (regions || []).length - rows.length;
-  if (note) note.textContent = '分數 0–100，是公開訊號的人工加權觀察值，不是開戰機率' + (missing > 0 ? `；另有 ${missing} 區資料不足，未列入排名` : '') + '。';
+  const warNote = rows.some(({ r }) => HOT_WARS[r.key]) ? '；⚔ 熱戰＝已在實際交戰，與分數高低無關' : '';
+  if (note) note.textContent = '分數 0–100，是公開訊號的人工加權觀察值，不是開戰機率' + warNote + (missing > 0 ? `；另有 ${missing} 區資料不足，未列入排名` : '') + '。';
 }
 
 function renderRegions(regions) {
@@ -3115,7 +3126,7 @@ function renderRegions(regions) {
       const shown = observation.score == null ? null : Math.round(observation.score);
       return `<article class="rc" style="--c:${st.color}" data-region="${escapeHtml(r.key)}">
         <div class="rc-head">
-          <span class="rc-name">${r.flag} ${escapeHtml(r.name)}</span>
+          <span class="rc-name">${r.flag} ${escapeHtml(r.name)}${hotWarTag(r.key)}</span>
           <span class="rc-score">${shown == null ? '--' : shown}</span>
         </div>
         <div class="rc-sub">${trend ? `<span class="rc-trend">${trend}</span>` : ''}${observation.score == null ? '' : `<span class="chip">${observation.provisional ? (observation.count === 1 ? '單一來源觀測' : '暫定觀測') : st.zh}</span>`}<span>${observation.score == null ? '尚無有效計分資料' : observation.provisional ? '' : '多來源觀測'}${observation.score == null ? '' : `${observation.provisional ? '' : ' · '}${observation.count}/${r.factors?.no_market ? 2 : 3} 來源`}${r.factors?.no_market ? ' · 無市場題目' : ''}${regionShownNote(r, observation)}</span></div>
@@ -4730,7 +4741,7 @@ async function fetchFirmsEvents() { /* no-op: 改由 fetchRealPizzaData 從 data
   links.forEach(function(a){ var el=document.getElementById(a.getAttribute('href').slice(1)); if(el) io.observe(el); });
 })();
 </script>
-<link rel="stylesheet" href="/theme-8bit.css?v=20261201e">
+<link rel="stylesheet" href="/theme-8bit.css?v=20261201f">
 </body>
 </html>
 

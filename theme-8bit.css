@@ -301,3 +301,10 @@ body.theme-8bit :is(#pizza-card,#hero-board,#taiwan-insight-card,#news-card,#air
 html:has(body.theme-8bit), body.theme-8bit { overflow-x:clip !important; }
 body.theme-8bit header { height:auto !important; }
 body.theme-8bit header { position:sticky !important; top:0; z-index:100 !important; background:#080b12 !important; }
+/* hot-war marker: factual label next to a region name, independent of the score */
+body.theme-8bit .war-tag { display:inline-block; margin-left:6px; padding:2px 6px; vertical-align:middle; font-family:var(--f-pix); font-size:12px; line-height:1.3;
+  color:#fff; background:#c62f2f; box-shadow:0 -2px #7d1a1a,0 2px #7d1a1a,-2px 0 #7d1a1a,2px 0 #7d1a1a; white-space:nowrap; cursor:help; }
+body.theme-8bit .hb-row .war-tag { font-size:11px; padding:1px 4px; margin-left:5px; }
+body.theme-8bit .rc-name .war-tag { animation:px-war 1.2s steps(2,start) infinite; }
+@keyframes px-war { 50% { background:#8f1f1f; } }
+@media (prefers-reduced-motion:reduce) { body.theme-8bit .rc-name .war-tag { animation:none; } }

@@ -252,7 +252,13 @@ if(mode==='valid'){
    {key:'ukraine',name:'俄烏',flag:'',score:55,level:'HIGH',factors:{poly:60,gdelt:50,notam:50}},
    {key:'korea',name:'朝鮮',flag:'',score:null,level:'INSUFFICIENT_DATA',factors:{}}];
  w.renderRegions(ranked);
- assert.deepEqual([...d.querySelectorAll('#hb-rank .hb-row')].map(a=>a.querySelector('span').textContent.trim()),['俄烏','台海']);
+ assert.deepEqual([...d.querySelectorAll('#hb-rank .hb-row')].map(a=>a.querySelector('span').firstChild.textContent.trim()),['俄烏','台海']);
+ // Hot-war marker: only regions in HOT_WARS get it, in the ranking and on the region card; the score is untouched.
+ assert.deepEqual([...d.querySelectorAll('#hb-rank .hb-row')].map(a=>!!a.querySelector('.war-tag')),[true,false]);
+ assert.match(d.querySelector('#hb-rank .war-tag').getAttribute('title'),/最後核對 \d{4}-\d{2}-\d{2}/);
+ assert.ok(d.querySelector('.rc[data-region="ukraine"] .rc-name .war-tag'));
+ assert.ok(!d.querySelector('.rc[data-region="taiwan"] .war-tag'));
+ assert.match(d.getElementById('hb-rank-note').textContent,/熱戰＝已在實際交戰/);
  assert.ok(d.querySelector('#hb-top').textContent.includes('55')&&d.querySelector('#hb-top').textContent.includes('高度風險'));
  assert.ok(d.querySelector('#hb-rank-note').textContent.includes('另有 1 區資料不足'));
 }
