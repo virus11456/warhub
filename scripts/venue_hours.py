@@ -114,6 +114,24 @@ def lookup(key, venue):
     return {**base, "hours": hours, "raw": raw}
 
 
+def open_at(hours, when):
+    """True/False from stored hours ({'0'(Sunday)…'6': [[start, end] minutes]}, end > 1440 past midnight)
+    at an aware datetime; None when the hours are missing or malformed."""
+    from zoneinfo import ZoneInfo
+    if not isinstance(hours, dict) or len(hours) != 7:
+        return None
+    local = when.astimezone(ZoneInfo("America/New_York"))
+    day, minute = (local.weekday() + 1) % 7, local.hour * 60 + local.minute
+    try:
+        today = hours[str(day)]
+        yesterday = hours[str((day + 6) % 7)]
+        if any(a <= minute < b for a, b in today) or any(b > 1440 and minute < b - 1440 for a, b in yesterday):
+            return True
+    except (KeyError, TypeError, ValueError):
+        return None
+    return False
+
+
 def load(path=None):
     try:
         data = json.loads(Path(path or HOURS_FILE).read_text())

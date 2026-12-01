@@ -10,6 +10,10 @@ on:
         type: choice
         options: [scraperlink, coregent, compass]
         default: scraperlink
+      raw:
+        description: '印出第一家店的完整熱門時段欄位'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -26,4 +30,4 @@ jobs:
       - name: Probe (read-only)
         env:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
-        run: python scripts/apify_probe.py "${{ inputs.actor }}"
+        run: python scripts/apify_probe.py "${{ inputs.actor }}" ${{ inputs.raw && '--raw' || '' }}

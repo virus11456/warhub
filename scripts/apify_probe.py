@@ -58,6 +58,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("actor", choices=sorted(ACTORS))
     ap.add_argument("--timeout", type=int, default=240)
+    ap.add_argument("--raw", action="store_true", help="also print the first item's popular-times fields in full")
     args = ap.parse_args()
     token = os.environ.get("APIFY_TOKEN", "").strip()
     if not token:
@@ -83,6 +84,9 @@ def main():
         print(f"\n[{kind}] {name}  usual={'yes' if has_usual else 'no'}  live={'yes' if has_live else 'no'}")
         for k, v in sorted(fields.items()):
             print(f"    {k}: {v}")
+    if args.raw and items:
+        first = next((i for i in items if i.get("popularTimes")), items[0])
+        print("\nRAW", json.dumps({k: v for k, v in first.items() if "popular" in k.lower() or k in ("placeId", "title", "openingHours", "timezone")}, ensure_ascii=False)[:6000])
     print(f"\nSUMMARY {args.actor}: usual {usual_count}/{len(places)}, live {live_count}/{len(places)}")
 
 
