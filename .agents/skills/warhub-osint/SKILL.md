@@ -142,3 +142,5 @@ GDELT DOC API 對共用 IP（GitHub runner 及雲端主機）第一個請求即�
 
 2026-12-01 區塊導覽列（使用者選擇，只改前端）：標題列下方 `#sec-nav`（披薩／地區／台海／新聞／空中／市場／指南），跟著標題列固定在上方；點擊跳到該區並以 `--hdr-h` 的 scroll-margin 避開標題列，IntersectionObserver 標出目前區塊。原本 `.container, header { position:relative }` 與 `html,body{overflow-x:hidden}` 讓標題列從來沒有固定，theme-8bit.css 改為 sticky 並用 overflow-x:clip。新增區塊時記得在導覽列補連結；tests/test_frontend.cjs 檢查每個連結都有對應區塊。
 
+
+2026-12-01 載入速度：`/api/data?f=history.json` 經 `api/data.js` 的 `slimHistory` 只回最近 8 天、只留 ts／model_version／combined／regions／regions_shown／score_basis（約 207KB → 41KB）；repository 內 history.json 仍保存完整 31 天，不刪歷史。前台長期指標 metrics_daily.json 改為捲到 #md-sentinel 前 800px 才請求，不擋地區重繪。若前台新增讀 history 的欄位或需要超過 8 天，須同步改 HISTORY_KEYS／天數與 tests/test_api.mjs。
