@@ -40,6 +40,15 @@ assert.ok(!experimental.contains(pizzaCard));
 {const navLinks=[...d.querySelectorAll('#sec-nav a')];assert.ok(navLinks.length>=6);
  assert.equal(navLinks[0].getAttribute('href'),'#pizza-card');
  for(const a of navLinks) assert.ok(d.querySelector(a.getAttribute('href')),a.getAttribute('href'));}
+// Narrow screens: scrolling down past the header collapses the top row, scrolling up restores it.
+{const w=d.defaultView,b=d.body,hdr=d.querySelector('header');
+ Object.defineProperty(hdr,'offsetHeight',{configurable:true,get:()=>110});
+ const raf=w.requestAnimationFrame;w.requestAnimationFrame=f=>{f();return 0;};
+ const go=y=>{w.scrollY=y;w.dispatchEvent(new w.Event('scroll'));};
+ go(600);assert.ok(b.classList.contains('hdr-compact'),'compact after scrolling down');
+ go(560);assert.ok(!b.classList.contains('hdr-compact'),'expanded after scrolling up');
+ go(900);assert.ok(b.classList.contains('hdr-compact'));go(40);assert.ok(!b.classList.contains('hdr-compact'),'expanded near top');
+ w.requestAnimationFrame=raf;}
 assert.ok(pizzaCard.querySelector('.pz-explain').textContent.includes('什麼是披薩指數'));
 assert.ok(pizzaCard.compareDocumentPosition(d.querySelector('#hero-board'))&4,'pizza before the region ranking');
 assert.ok(d.querySelector('#hero-board').compareDocumentPosition(d.querySelector('#region-board'))&4,'ranking before region cards');
