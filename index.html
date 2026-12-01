@@ -1271,7 +1271,7 @@
 
 </style>
 <link rel="stylesheet" href="/i18n.css?v=20260916b">
-<script src="/i18n.js?v=20261201h" defer></script>
+<script src="/i18n.js?v=20261201i" defer></script>
 <script src="/cross-context.js"></script>
 <script src="/three-scenes.js?v=20261029b" defer></script>
 <script src="/kalshi-markets.js?v=20260923a" defer></script>
@@ -4410,9 +4410,17 @@ const WarGlobe = (function(){
       ctx.globalAlpha=Math.min(1,0.4+p.c);
       ctx.strokeStyle=rg.color; ctx.lineWidth=2.2; ctx.beginPath(); ctx.arc(p.x,p.y,rad,0,7); ctx.stroke();
       ctx.fillStyle=rg.color; ctx.beginPath(); ctx.arc(p.x,p.y,2.4,0,7); ctx.fill();
+      // 交戰狀態（與卡片「⚔ 熱戰中」同一份 HOT_WARS）：熱戰＝紅色虛線外框（亮暗變化），停火＝橘色虛線外框
+      if(rg.war){
+        const blink = rg.war==='war' && !reduced ? 0.5+0.5*Math.sin(t*0.12) : 1;
+        ctx.save(); ctx.setLineDash([3,3]); ctx.lineWidth=2;
+        ctx.strokeStyle = rg.war==='war' ? 'rgba(255,59,48,'+(0.35+0.65*blink).toFixed(2)+')' : 'rgba(232,163,58,0.9)';
+        ctx.beginPath(); ctx.arc(p.x,p.y,rad+5+(rg.war==='war'?blink*3:0),0,7); ctx.stroke(); ctx.restore();
+      }
       ctx.font="16px 'Cubic 11',monospace"; ctx.lineWidth=3.5; ctx.strokeStyle='#050a11';
-      const lbl=rg.name+' '+rg.score;
-      ctx.strokeText(lbl,p.x,p.y-rad-6); ctx.fillStyle=rg.color; ctx.fillText(lbl,p.x,p.y-rad-6);
+      const lbl=rg.name+' '+rg.score+(rg.war==='war'?' · 熱戰':rg.war==='ceasefire'?' · 停火':'');
+      const ly=p.y-rad-(rg.war?10:6);
+      ctx.strokeText(lbl,p.x,ly); ctx.fillStyle=rg.war==='war'?'#ff5a4e':rg.color; ctx.fillText(lbl,p.x,ly);
       ctx.globalAlpha=1;
     }
     // 邊緣不再畫硬線，改由大氣光暈自然收邊（更像真實星球）
@@ -4476,7 +4484,8 @@ function renderWarMap(json){
   const regs=[];
   (json.regions||[]).forEach(r=>{
     const g=WARMAP_REGION_GEO[r.key]; if(!g) return;
-    regs.push({ lon:g[0], lat:g[1], name:g[2], score:Math.round(r.score||0), color:warmapRegionColor(r.level) });
+    regs.push({ lon:g[0], lat:g[1], name:g[2], score:Math.round(r.score||0), color:warmapRegionColor(r.level),
+                war:(typeof HOT_WARS!=='undefined' && HOT_WARS[r.key]) ? HOT_WARS[r.key].kind : null });
   });
   const hs=((json.firms && json.firms.conflict_hotspots) || [])
     .filter(h=>typeof h.lat==='number' && typeof h.lon==='number')
@@ -4486,6 +4495,7 @@ function renderWarMap(json){
   if(cntEl) cntEl.textContent = hs.length
     ? '🔥 '+hs.length+' 筆監測區熱異常（地圖顯示筆數） · 🛰️ NASA FIRMS 24h'
     : '🛰️ NASA FIRMS · 暫無衝突區火點';
+  if(cntEl && regs.some(r=>r.war==='war')) cntEl.textContent += ' · 紅色虛線外框＝熱戰中';
 }
 
 /* ===== 全站 emoji → 8-bit 像素 icon（DOM walker + MutationObserver）===== */
