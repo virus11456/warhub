@@ -11,7 +11,7 @@ description: "Maintain WARHUB pizza-shop and bar foot-traffic collectors (own Be
 |---|---|---|
 | `fetch_pizza` | BestTime `/api/v1/forecasts/live`（與酒吧共用 `besttime_live`），只查 `data/besttime_venues.json` 已有 venue_id 的店 | `data.json.pizza`、`pizza_summary`、`pizza_index`（WPI z）、`pizza_events` |
 | `fetch_bars` | BestTime `/api/v1/forecasts/live` | `data.json.bars`；需 `BESTTIME_API_KEY` |
-| `venue_hours.py`（非排程）＋`fetch_data.stored_venue_hours` | SerpApi `engine=google_maps`（Google 地圖營業時間），每家 1 次搜尋 | `data/venue_hours.json`；排程只把 hours／permanently_closed 複製進 `data.json.venue_hours`，不發請求 |
+| `venue_hours.py`（解析／判斷，不發請求）＋`fetch_data.stored_venue_hours` | 營業時間由 `fetch_popular_times` 約每月一次隨 Apify run 取得（placeDetails）；SerpApi 已停用（2026-12-01） | `data/venue_hours.json`；hours／permanently_closed 複製進 `data.json.venue_hours` |
 | `besttime_setup.py`（非排程） | BestTime `POST /api/v1/forecasts`，每店成功 2／失敗 1 credit | `data/besttime_venues.json`：披薩店 venue_id＋usual_week、酒吧 venue_id、errors |
 
 2026-10-28 起披薩人流只用自有 BestTime 帳號（使用者決定），已移除 PizzINT 來源、DEFCON、48小時回測卡與 pizza_backtest；research/ 與 archives/ 舊資料保留不改。網頁不顯示 PizzINT 名稱。下方較早日期的 PizzINT 筆記僅為歷史紀錄。
@@ -73,3 +73,9 @@ research/pizza-reviews.json 保存版本化重大行動定義與逐事件審核�
 
 2026-12-01 `fetch_popular_times`（新入口，使用者同意 Apify 免費方案）：每輪一次 Apify `scraperlink~google-maps-scraper` run-sync，用 data/venue_hours.json 的 place_id 一次查 10 家（6 披薩＋4 酒吧），結果存 `data.json.popular_times {entries, usage{month, runs}, fetched_at}`（/api/data 不送）。`pizza_traffic.apify_entries`：popularTimes（星期名 × 6–23 時）→ usual_week（'0'週日…'6'，24 格，Google 沒列的小時保持 None）；popularTimesLivePercent → live（0 是有效值）；依儲存的營業時間（`venue_hours.open_at`）判定已打烊者不採即時值並標 closed（Google 打烊後仍可能回 0）；popularTimesStatus unavailable（實測 Highline RxR）→ usual 與 live 都是 None，不是 0。披薩：Apify 為主，缺的店才用公開 feed（全部有資料就不送 feed 請求），BestTime 只在已建檔時補；`data_source` 為 apify／feed／besttime，前台不寫來源名稱。酒吧：有 Apify 資料就走 `bars_from_popular`（delta＝即時−平常這小時，百分點），共用 `_bar_reading` 算冷清度；否則回到原 BestTime 路徑。預算：同一筆結果 75 分鐘內重用、每月最多 `APIFY_MONTHLY_RUNS=450` 次（約 $3.4／月；實價每 10 家約 $0.0075），先計次再呼叫（逾時仍可能計費）；失敗或跳過沿用上一份，即時值 90 分鐘後過期。HTTP 錯誤內容遮蔽 token。驗證：tests/test_popular_times.py；`.github/workflows/apify-probe.yml` 可手動查看原始欄位（--raw）。
 
+2026-12-01 披薩監測時段與打烊後人流（使用者要求，依 pizza 指數「下班後加班叫餐」的原理）：
+- 排程：新 workflow `.github/workflows/pizza-live.yml` 每小時 :53 執行 `WARHUB_COLLECTION_MODE=pizza python scripts/fetch_data.py`（入口 `fetch_data.pizza_quick_update`），只跑 `fetch_popular_times`；真的付費抓到新資料才重建 pizza／pizza_summary／pizza_index／pizza_events／bars／popular_times／venue_hours，寫 `pizza_updated_at`，並只檢查站長披薩異常通知（`alerts.run_pizza_notification`，規則同完整流程）。updated_at、WPI、歷史不動；提交前以 `scripts/pizza_merge.py` 只把這些欄位套到 origin/main 最新的 data.json（較舊的讀數不覆蓋）。與 Update data 共用 concurrency group update-data。資料提交不觸發 Vercel 部署（venue_hours.json 已加入 vercel-ignore-build 清單）。
+- 付費間隔 `apify_interval`：華府 17:00–04:00 每 55 分鐘以上（約每小時）、白天有店營業約每 175 分鐘、十家依營業時間全部打烊時約每 150 分鐘（仍抓約兩次，看得到延後關門或提早開門）。`APIFY_MONTHLY_RUNS`=520（約 $3.9，免費 $5 內）。完整 2 小時流程也走同一規則，因此晚間付費抓取實際由 pizza-live 執行。
+- 營業時間：`venue_hours_due`（來源不是 Apify 或超過 30 天）時同一 run 帶 placeDetails=true，`venue_hours.apply_apify_hours` 寫回 openingHours／permanentlyClosed／temporarilyClosed；Apify 沒回或看不懂的店保留舊時間並記 errors，不猜。SerpApi 程式與 venue-hours.yml 已移除，`SERPAPI_API_KEY` 可刪。2026-12-01 實測 10 家 Apify 營業時間與 SerpApi 舊值一致。
+- 打烊後人流：Google 平常不為打烊的店給即時值（2026-12-01 實測三家打烊店皆為 null）。`apify_entries` 在依營業時間打烊、但 Google 仍給 >0 的即時值時保留該值（past_closing）；超過打烊 60 分鐘（AFTER_HOURS_GRACE，避開收店人員）或開門前標 after_hours，`build_shops` 狀態為 after_hours（除非比平常已達 busy／spike），`summarize` 視同偏忙並列 `after_hours` 名單，`pizza_hot_shops` 計入（仍需兩家或 EXTREME、連續兩輪才通知）。0 或缺值仍算打烊。前台標「打烊時間仍有人流」。
+- 驗證：tests/test_popular_times.py（打烊後保留與寬限、時段間隔、每月營業時間、快速更新只寫披薩欄位、合併不回捲）、tests/test_venue_hours.py（Apify 營業時間、全部打烊判斷）。

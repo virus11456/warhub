@@ -219,7 +219,7 @@ def pizza_hot_shops(shops) -> list | None:
     live = [s for s in shops or [] if isinstance(s, dict) and _valid_number(s.get("busyness"), 100)]
     if not live:
         return None
-    return [s for s in live if s.get("status") in ("busy", "spike")]
+    return [s for s in live if s.get("status") in ("busy", "spike", "after_hours")]
 
 
 def pizza_surge(shops, prev_notify, now):
@@ -248,10 +248,12 @@ def build_pizza_alert(shops: list, data: dict) -> str:
     now = datetime.now(timezone.utc).strftime("%H:%M UTC")
     lines = ["🍕 *WARHUBS 披薩人流異常（連續兩輪）*", now, ""]
     for s in sorted(shops, key=lambda x: x.get("percentage_of_usual") or 0, reverse=True)[:6]:
-        tag = "🔴爆量" if s.get("status") == "spike" else "🟠偏忙"
+        tag = ("🔴爆量" if s.get("status") == "spike" else "🌙打烊時間仍有人流" if s.get("status") == "after_hours"
+               else "🟠偏忙")
         usual = s.get("usual_now")
         lines.append(f"• {s.get('name', '?')}：{tag} 現在 {s['busyness']}%"
-                     + (f"／平常 {usual}%（{s.get('percentage_of_usual')}%）" if _valid_number(usual, 100) else "／缺平時比較值"))
+                     + (f"／平常 {usual}%（{s.get('percentage_of_usual')}%）" if _valid_number(usual, 100) else "／缺平時比較值")
+                     + ("，已過營業時間 1 小時以上" if s.get("status") == "after_hours" else ""))
     bars = data.get("bars") or {}
     delta = bars.get("avg_delta")
     if bars.get("available") and isinstance(delta, (int, float)) and not isinstance(delta, bool) and math.isfinite(delta):
@@ -509,6 +511,25 @@ async def _send_all(messages, level="NORMAL", tg_chats=None, completed=None, pac
 
 
 # ─── 主流程：定時回報 + 即時異常 ─────────────────────────────
+async def run_pizza_notification(data: dict, prev_notify: dict | None = None) -> dict:
+    """Pizza surge check for the hourly pizza-only update: the same owner-only rule as the full run
+    (two hot shops or one EXTREME, confirmed on two consecutive readings, cooldown after delivery).
+    Every other notification state is carried over unchanged."""
+    prev_notify = prev_notify or {}
+    new_notify = dict(prev_notify)
+    now = datetime.now(timezone.utc)
+    pacer = TelegramPacer(prev_notify.get("telegram_retry_at"))
+    hot, pending = pizza_surge(data.get("pizza"), prev_notify, now)
+    alerted = prev_notify.get("pizza_alerted")
+    if ALERT_PIZZA and hot:
+        level = (data.get("score") or {}).get("alert_level", "NORMAL")
+        sent = await _send_all([build_pizza_alert(hot, data)], level, tg_chats=[TELEGRAM_CHAT_ID], pacer=pacer, discord=False)
+        if sent and all(sent.values()):
+            alerted, pending = now.isoformat(), None
+    new_notify.update(pizza_pending=pending, pizza_alerted=alerted, telegram_retry_at=pacer.retry_at)
+    return new_notify
+
+
 async def run_notifications(data: dict, prev_notify: dict | None = None,
                             prev_level: str = "NORMAL", force_test: bool = False,
                             digest_only: bool = False):

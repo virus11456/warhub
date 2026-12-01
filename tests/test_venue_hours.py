@@ -28,33 +28,45 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(vh.parse_hours({d: '11 AM–10 PM' for d in days}), week)
         self.assertIsNone(vh.parse_hours([{d: '11 AM–10 PM'} for d in days[:6]]))
 
-    def test_branch_match(self):
-        self.assertTrue(vh.same_branch('2100 Crystal Dr, Arlington', '2110 Crystal Dr, Arlington, VA'))
-        self.assertTrue(vh.same_branch('1301 S Joyce St', '1301 S Joyce St, Arlington'))
-        self.assertFalse(vh.same_branch('2602 Columbia Pike', '3400 Columbia Pike'))
-        self.assertFalse(vh.same_branch('2602 Columbia Pike', '2602 Wilson Blvd'))
 
 
-class LookupTests(unittest.TestCase):
-    def fake(self, payload):
-        class R:
-            def __enter__(s): return s
-            def __exit__(s, *a): return False
-            def read(s): return json.dumps(payload).encode()
-        return patch.object(vh.urllib.request, 'urlopen', lambda *a, **k: R())
+class ApifyHoursTests(unittest.TestCase):
+    def store(self):
+        return {'source': 'Google Maps via SerpApi', 'fetched_at': '2026-10-29T00:00:00+00:00',
+                'venues': {'A': {'place_id': 'a', 'kind': 'pizza', 'hours': {str(d): [[600, 1320]] for d in range(7)}},
+                           'B': {'place_id': 'b', 'kind': 'bar', 'hours': {str(d): [[960, 1560]] for d in range(7)}},
+                           'C': {'place_id': 'c', 'kind': 'pizza', 'hours': {str(d): [[660, 1440]] for d in range(7)}}}}
 
-    def test_picks_matching_branch_and_flags_permanent_closure(self):
-        venue = {'name': 'X', 'kind': 'pizza', 'query': 'X', 'address': '1014 S Glebe Rd, Arlington'}
-        local = [{'title': 'X', 'address': '5860 Columbia Pike', 'operating_hours': {}},
-                 {'title': 'X', 'address': '1014 S Glebe Rd Ste A', 'place_id': 'p',
-                  'operating_hours': {d: 'Closed' for d in vh.DAYS}}]
-        with self.fake({'local_results': local}):
-            got = vh.lookup('k', venue)
-        self.assertEqual((got['place_id'], got['hours']['3']), ('p', []))
-        with self.fake({'place_results': {'address': '1014 S Glebe Rd', 'open_state': 'Permanently closed'}}):
-            self.assertTrue(vh.lookup('k', venue)['permanently_closed'])
-        with self.fake({'local_results': local[:1]}):
-            self.assertIn('different branch', vh.lookup('k', venue)['error'])
+    def test_hours_closure_and_missing_venues(self):
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 1, 5, tzinfo=timezone.utc)
+        days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+        items = [{'placeId': 'a', 'openingHours': {d: '11 AM–3 AM' for d in days}, 'temporarilyClosed': True},
+                 {'placeId': 'b', 'permanentlyClosed': True},
+                 {'placeId': 'zzz', 'openingHours': {}}]
+        store = vh.apply_apify_hours(self.store(), items, {'a': 'A', 'b': 'B', 'c': 'C'}, now)
+        self.assertEqual(store['venues']['A']['hours']['1'], [[660, 1620]])     # past midnight
+        self.assertTrue(store['venues']['A']['temporarily_closed'])
+        self.assertTrue(store['venues']['B']['permanently_closed'])
+        self.assertEqual(store['venues']['C']['hours']['1'], [[660, 1440]])     # not returned: old hours kept
+        self.assertEqual(store['errors'], {'C': 'not returned by Apify'})
+        self.assertEqual((store['source'], store['fetched_at']), ('Google Maps via Apify', now.isoformat()))
+
+    def test_unreadable_hours_keep_previous(self):
+        from datetime import datetime, timezone
+        store = vh.apply_apify_hours(self.store(), [{'placeId': 'a', 'openingHours': {'Monday': '??'}}],
+                                     {'a': 'A'}, datetime(2026, 12, 1, tzinfo=timezone.utc))
+        self.assertEqual(store['venues']['A']['hours']['1'], [[600, 1320]])
+        self.assertIn('unreadable', store['errors']['A'])
+
+    def test_all_closed_needs_every_venue_known_closed(self):
+        from datetime import datetime, timezone
+        store = self.store()
+        early = datetime(2026, 12, 1, 11, tzinfo=timezone.utc)          # 06:00 ET: all three closed
+        self.assertTrue(vh.all_closed(store, early))
+        store['venues']['C']['hours'] = None                             # unknown hours: possibly open
+        self.assertFalse(vh.all_closed(store, early))
+        self.assertFalse(vh.all_closed({'venues': {}}, early))
 
 
 class SnapshotTests(unittest.TestCase):

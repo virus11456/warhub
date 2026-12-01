@@ -110,6 +110,9 @@ def feed_shops(payload) -> dict:
 
 
 APIFY_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+# Staff closing up can keep a shop "busy" for a while after its listed closing time. Only a live reading
+# this long after closing (or before opening) counts as after-hours activity.
+AFTER_HOURS_GRACE = timedelta(minutes=60)
 
 
 def apify_entries(items, names_by_place_id, now, hours_by_name=None) -> dict:
@@ -117,8 +120,10 @@ def apify_entries(items, names_by_place_id, now, hours_by_name=None) -> dict:
 
     popularTimes is {'Monday': {'6': 0…100, …, '23': …}} in local time; it becomes the usual week
     ({'0'(Sunday)…'6': 24 slots}, hours Google does not list stay None). popularTimesLivePercent is
-    Google's live reading for this moment. A shop closed by its stored opening hours gets no live value
-    (Google can still report 0 after closing time) and is marked closed. A venue Google has no popular
+    Google's live reading for this moment. Outside its stored opening hours a shop is closed unless Google
+    still reports a live value above 0: that reading is kept (Google normally reports nothing for a closed
+    shop), and more than AFTER_HOURS_GRACE past closing it is flagged after_hours, an anomaly in itself.
+    A 0 or missing reading outside opening hours means closed. A venue Google has no popular
     times for (popularTimesStatus 'unavailable') keeps usual_week and live as None, never 0.
     """
     from venue_hours import open_at
@@ -138,11 +143,20 @@ def apify_entries(items, names_by_place_id, now, hours_by_name=None) -> dict:
                     slots[int(hour)] = popularity(value)
             if any(v is not None for v in slots):
                 usual[str(d)] = slots
-        is_open = open_at(((hours_by_name or {}).get(name) or {}).get("hours"), now)
-        live = popularity(item.get("popularTimesLivePercent")) if is_open is not False else None
+        hours = ((hours_by_name or {}).get(name) or {}).get("hours")
+        is_open = open_at(hours, now)
+        live = popularity(item.get("popularTimesLivePercent"))
+        after_hours = False
+        if is_open is False:
+            if live:
+                after_hours = open_at(hours, now - AFTER_HOURS_GRACE) is not True
+            else:
+                live = None
         out[name] = {"usual_week": usual or None, "live": live, "recorded_at": now.isoformat(),
                      "live_text": item.get("popularTimesLiveText") if live is not None else None,
-                     "closed": is_open is False, "source": "apify"}
+                     "closed": is_open is False and live is None, "source": "apify",
+                     **({"past_closing": True} if is_open is False and live is not None else {}),
+                     **({"after_hours": True} if after_hours else {})}
     return out
 
 
@@ -197,8 +211,11 @@ def build_shops(live: dict, venues: dict, previous_shops, now: datetime, queried
         usual = usual_at(usual_week, now)
         if usual is None:
             usual = popularity(result.get("forecasted"))
+        after_hours = bool(main.get("after_hours")) and value is not None and source == main.get("source")
         if value is not None:
             status, pct, magnitude = shop_status(value, usual)
+            if after_hours and status not in ("spike", "busy"):
+                status = "after_hours"  # busy past its listed closing time: unusual whatever the usual level
             is_open = True
         else:
             pct = magnitude = None
@@ -220,6 +237,7 @@ def build_shops(live: dict, venues: dict, previous_shops, now: datetime, queried
             "usual_week": usual_week,
             "address": venue["address"],
             "data_source": source,
+            **({"after_hours": True} if after_hours else {}),
             **({"live_text": main["live_text"]} if value is not None and main.get("live_text") else {}),
             "recorded_at": observed,
             **({"error_message": result["error_message"]} if result.get("error_message") else {}),
@@ -231,7 +249,7 @@ def summarize(shops: list[dict], venues: dict, queried: bool, now: datetime) -> 
     """Block-level reading and the WPI pizza factor (None unless at least two shops can be compared)."""
     live = [s for s in shops if s.get("busyness") is not None]
     compared = [s for s in live if s.get("percentage_of_usual") is not None]
-    busy = [s for s in live if s["status"] == "busy"]
+    busy = [s for s in live if s["status"] in ("busy", "after_hours")]
     spikes = [s for s in live if s["status"] == "spike"]
     ready = sum(1 for v in (venues.get("venues") or {}).values() if isinstance(v, dict) and v.get("venue_id"))
     if live:
@@ -252,6 +270,7 @@ def summarize(shops: list[dict], venues: dict, queried: bool, now: datetime) -> 
         "state": state, "level": level, "index": index,
         "live_count": len(live), "total": len(shops), "ready_venues": ready,
         "busy": [s["name"] for s in busy], "spikes": [s["name"] for s in spikes],
+        "after_hours": [s["name"] for s in live if s.get("after_hours")],
         "queried_at": max((s["recorded_at"] for s in live if s.get("recorded_at")), default=None) if live
                       else now.isoformat() if queried else None,
     }
