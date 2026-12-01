@@ -3141,10 +3141,10 @@ function renderRegions(regions) {
       const shown = observation.score == null ? null : Math.round(observation.score);
       return `<article class="rc" style="--c:${st.color}" data-region="${escapeHtml(r.key)}">
         <div class="rc-head">
-          <span class="rc-name">${r.flag} ${escapeHtml(r.name)}${hotWarTag(r)}</span>
+          <span class="rc-name">${r.flag} ${escapeHtml(r.name)}</span>
           <span class="rc-score">${shown == null ? '--' : shown}</span>
         </div>
-        <div class="rc-sub">${trend ? `<span class="rc-trend">${trend}</span>` : ''}${observation.score == null ? '' : `<span class="chip">${observation.provisional ? (observation.count === 1 ? '單一來源觀測' : '暫定觀測') : st.zh}</span>`}<span>${observation.score == null ? '尚無有效計分資料' : observation.provisional ? '' : '多來源觀測'}${observation.score == null ? '' : `${observation.provisional ? '' : ' · '}${observation.count}/${r.factors?.no_market ? 2 : 3} 來源`}${r.factors?.no_market ? ' · 無市場題目' : ''}${regionShownNote(r, observation)}</span></div>
+        <div class="rc-sub">${trend ? `<span class="rc-trend">${trend}</span>` : ''}${observation.score == null ? '' : `<span class="chip">${observation.provisional ? (observation.count === 1 ? '單一來源觀測' : '暫定觀測') : st.zh}</span>`}${hotWarTag(r)}<span>${observation.score == null ? '尚無有效計分資料' : observation.provisional ? '' : '多來源觀測'}${observation.score == null ? '' : `${observation.provisional ? '' : ' · '}${observation.count}/${r.factors?.no_market ? 2 : 3} 來源`}${r.factors?.no_market ? ' · 無市場題目' : ''}${regionShownNote(r, observation)}</span></div>
         <div class="hp" role="img" aria-label="${shown == null ? '無分數' : shown + ' / 100'}"><i style="--w:${shown ?? 0}%"></i></div>
         <div class="kalshi-region-reference" data-kalshi-region="${escapeHtml(r.key)}"></div>
         <div class="rc-detail">
@@ -4756,7 +4756,7 @@ async function fetchFirmsEvents() { /* no-op: 改由 fetchRealPizzaData 從 data
   links.forEach(function(a){ var el=document.getElementById(a.getAttribute('href').slice(1)); if(el) io.observe(el); });
 })();
 </script>
-<link rel="stylesheet" href="/theme-8bit.css?v=20261201h">
+<link rel="stylesheet" href="/theme-8bit.css?v=20261201i">
 </body>
 </html>
 
