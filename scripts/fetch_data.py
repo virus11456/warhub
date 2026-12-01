@@ -104,9 +104,11 @@ REGIONS = {
     },
     "mideast": {
         "name": "美伊 / 中東", "flag": "🇮🇷",
+        # 2026-12-01: Yemen's Houthis and Saudi Arabia (a front of the Iran war since 2026-11) are part of this region.
         "poly_kw": ["iran", "israel", "hormuz", "khamenei", "hezbollah", "gaza",
-                    "idf", "tehran", "strait"],
-        "gdelt_q": "(iran OR israel) (war OR strike OR attack OR nuclear)",
+                    "idf", "tehran", "strait", "houthi", "yemen", "saudi", "red sea"],
+        "poly_search": ["houthi", "saudi"],
+        "gdelt_q": "(iran OR israel OR houthi OR yemen OR saudi) (war OR strike OR attack OR nuclear)",
         "firms": ["iran", "israel", "lebanon", "syria", "iraq", "yemen", "gaza"],
         "avi_regions": ["中東", "歐亞 / 中東"],
     },
@@ -875,7 +877,8 @@ GNEWS_RSS = "https://news.google.com/rss/search"
 # 主題標記關鍵字（依序比對，先命中者為準）
 NEWS_TOPICS = [
     ("俄烏",  ["ukrain", "russia", "russian", "kyiv", "kiev", "moscow", "putin", "zelensk", "crimea"]),
-    ("中東",  ["iran", "israel", "gaza", "hezbollah", "hamas", "tehran", "netanyahu", "idf", "lebanon", "houthi"]),
+    ("中東",  ["iran", "israel", "gaza", "hezbollah", "hamas", "tehran", "netanyahu", "idf", "lebanon", "houthi",
+              "yemen", "saudi", "riyadh"]),
     ("台海",  ["taiwan", "taipei", "taiwan strait", "cross-strait"]),
     ("朝鮮",  ["north korea", "pyongyang", "kim jong"]),
     ("南海",  ["south china sea", "scarborough", "philippine"]),
