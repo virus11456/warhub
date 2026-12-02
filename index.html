@@ -1271,7 +1271,7 @@
 
 </style>
 <link rel="stylesheet" href="/i18n.css?v=20260916b">
-<script src="/i18n.js?v=20261202a" defer></script>
+<script src="/i18n.js?v=20261202b" defer></script>
 <script src="/cross-context.js"></script>
 <script src="/three-scenes.js?v=20261029b" defer></script>
 <script src="/kalshi-markets.js?v=20260923a" defer></script>
@@ -4822,7 +4822,132 @@ async function fetchFirmsEvents() { /* no-op: 改由 fetchRealPizzaData 從 data
   links.forEach(function(a){ var el=document.getElementById(a.getAttribute('href').slice(1)); if(el) io.observe(el); });
 })();
 </script>
-<link rel="stylesheet" href="/theme-8bit.css?v=20261202a">
+<script>
+/* ===== 8-bit 遊戲化互動：「？」對話框、上次來之後的 NEW 標記、分數變動跳字 ===== */
+(function(){
+  var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var store = { get:function(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } },
+                set:function(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+  // 各卡的「怎麼看」：一頁一句，像遊戲對話框一樣逐頁看
+  var HELP = {
+    'pizza-card': ['五角大廈附近的披薩店如果深夜突然很忙，可能代表有人在加班。',
+      '我們看 Google 上每家店的即時人流，跟這家店平常同一時段比。',
+      '比平常明顯忙才值得注意；附近酒吧反而冷清，代表人可能還留在辦公室。',
+      '這只是旁證：天氣、球賽、假日都會讓人流變動。'],
+    'region-card': ['每個地區一個 0–100 分，數字越高代表公開訊號越緊張。',
+      '分數來自預測市場、新聞量、空域公告，再加上衛星火點與軍機。',
+      '大數字是近 3 次更新的中間值，不會因為一則新聞就忽高忽低。',
+      '「熱戰中」表示那裡已經在實際交戰，這個標籤跟分數高低無關。',
+      '分數不是開戰機率。'],
+    'taiwan-insight-card': ['這裡整理台海的三種線索：國防部公布的共機架次、相關新聞、預測市場。',
+      '共機架次跟過去 30 天的平常值比，明顯偏多才會提醒。',
+      '市場機率反映交易者的看法，不是本站的判斷。'],
+    'twnews-card': ['台海相關新聞，依時間排序，點標題看原文。',
+      '上方長條是國防部每天公布的共機架次，虛線是 30 天中位數。',
+      '紅色長條是明顯偏多的日子：至少是中位數的 1.5 倍、而且 25 架次以上。',
+      '新聞數量不等於實際軍事活動。'],
+    'news-card': ['全球衝突相關新聞，大約每 2 小時更新一次。',
+      '標題已翻成中文，前面的色塊是地區，點標題看原文。'],
+    'air-card': ['空域公告（NOTAM）是發給飛行員的通知；危險公告變多，可能代表演習或軍事行動。',
+      '我們把每區的公告數跟過去 7 天的平常值比。',
+      '軍機只算得到有開 ADS-B 訊號的，很多軍機不會被看到。']
+  };
+  var TITLES = { 'pizza-card':'披薩指數怎麼看', 'region-card':'地區分數怎麼看', 'taiwan-insight-card':'台海卡怎麼看',
+    'twnews-card':'台海軍事動態怎麼看', 'news-card':'最新新聞怎麼看', 'air-card':'空中動態怎麼看' };
+  function cardEl(id){ return id === 'region-card' ? (document.getElementById('region-board')||{}).closest && document.getElementById('region-board').closest('.card') : document.getElementById(id); }
+  function bar(id){ var c = cardEl(id); return c && (c.querySelector('.win-bar') || c.querySelector('.pbi-title-row')); }
+
+  // ── 對話框 ──
+  var box, titleEl, textEl, pageEl, pages = [], page = 0, typing = null, opener = null;
+  function build(){
+    box = document.createElement('div'); box.className = 'px-dialog'; box.setAttribute('role','dialog');
+    box.setAttribute('aria-modal','false'); box.setAttribute('aria-labelledby','px-dialog-t'); box.hidden = true;
+    box.innerHTML = '<div class="px-dialog-t" id="px-dialog-t"></div><p class="px-dialog-x" aria-live="polite"></p>'
+      + '<div class="px-dialog-f"><span class="px-dialog-p"></span><button type="button" class="px-dialog-next">下一頁 ▼</button>'
+      + '<button type="button" class="px-dialog-close" aria-label="關閉說明">關閉</button></div>';
+    document.body.appendChild(box);
+    titleEl = box.querySelector('.px-dialog-t'); textEl = box.querySelector('.px-dialog-x'); pageEl = box.querySelector('.px-dialog-p');
+    box.querySelector('.px-dialog-next').addEventListener('click', next);
+    box.querySelector('.px-dialog-close').addEventListener('click', close);
+    document.addEventListener('keydown', function(e){ if (!box.hidden && e.key === 'Escape') close(); });
+  }
+  // 英文模式先整句翻好再逐字打出，避免半句中文被分段翻譯
+  function tr(v){ return window.WarhubI18n && WarhubI18n.text ? WarhubI18n.text(v) : v; }
+  function show(){
+    var full = tr(pages[page]); clearInterval(typing);
+    pageEl.textContent = (page + 1) + ' / ' + pages.length;
+    box.querySelector('.px-dialog-next').textContent = page < pages.length - 1 ? '下一頁 ▼' : '看完了 ✓';
+    if (reduced) { textEl.textContent = full; return; }
+    var i = 0; textEl.textContent = '';
+    typing = setInterval(function(){ i += 2; textEl.textContent = full.slice(0, i); if (i >= full.length) clearInterval(typing); }, 24);
+  }
+  function next(){
+    if (typing && textEl.textContent.length < tr(pages[page]).length) { clearInterval(typing); textEl.textContent = tr(pages[page]); return; }
+    if (page < pages.length - 1) { page++; show(); } else close();
+  }
+  function open(id, btn){
+    if (!box) build();
+    pages = HELP[id]; page = 0; opener = btn; titleEl.textContent = tr(TITLES[id]);
+    box.hidden = false; show(); box.querySelector('.px-dialog-next').focus();
+  }
+  function close(){ clearInterval(typing); if (box) box.hidden = true; if (opener) opener.focus(); }
+  Object.keys(HELP).forEach(function(id){
+    var b = bar(id); if (!b || b.querySelector('.px-help')) return;
+    var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'px-help';
+    btn.textContent = '?'; btn.setAttribute('aria-label', '說明：' + TITLES[id]); btn.setAttribute('aria-haspopup', 'dialog');
+    btn.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); open(id, btn); });
+    b.appendChild(btn);
+  });
+
+  // ── 上次來之後有更新的卡片標 NEW（第一次來不標）；以各卡資料時間為準 ──
+  function latest(list){ return (list || []).map(function(n){ return n && (n.ts || n.published || n.time); }).filter(Boolean).sort().pop() || null; }
+  function signatures(d){
+    var notams = d.notams || {};
+    return { 'pizza-card': d.pizza_updated_at || (d.popular_times || {}).fetched_at || null,
+      'region-card': d.updated_at || null,
+      'taiwan-insight-card': (d.taiwan_insight || {}).as_of || null,
+      'twnews-card': latest(d.tw_news), 'news-card': latest(d.news),
+      'air-card': Object.keys(notams).map(function(k){ return (notams[k] || {}).observed_at; }).filter(Boolean).sort().pop() || null };
+  }
+  function markNew(d){
+    var now = signatures(d), seen = store.get('warhub-seen-v1');
+    if (seen) Object.keys(now).forEach(function(id){
+      if (!now[id] || !seen[id] || seen[id] === now[id]) return;
+      var b = bar(id); if (!b || b.querySelector('.px-new')) return;
+      var t = document.createElement('span'); t.className = 'px-new'; t.textContent = 'NEW';
+      t.title = '你上次來之後，這區有新資料'; b.insertBefore(t, b.querySelector('.px-help'));
+    });
+    store.set('warhub-seen-v1', now);
+  }
+
+  // ── 分數變動 5 分以上時，像遊戲傷害值一樣跳出（同一份資料只跳一次） ──
+  function floats(d){
+    if (reduced) return;
+    var key = 'warhub-float-' + (d.updated_at || ''); try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch(e) {}
+    document.querySelectorAll('#region-board .rc').forEach(function(card, i){
+      var m = /([▲▼])\s*([+\-\u2212]?\d+)/.exec((card.querySelector('.rc-trend') || {}).textContent || '');
+      if (!m || Math.abs(parseInt(m[2].replace('\u2212','-'), 10)) < 5) return;
+      var at = card.querySelector('.rc-score'); if (!at) return;
+      var f = document.createElement('span'); f.className = 'px-float ' + (m[1] === '▲' ? 'up' : 'down');
+      f.textContent = m[1] + m[2].replace(/^[+\-\u2212]/, '') ; f.setAttribute('aria-hidden', 'true');
+      f.style.animationDelay = (0.25 + i * 0.12) + 's'; at.appendChild(f);
+      setTimeout(function(){ f.remove(); }, 2600 + i * 120);
+    });
+  }
+  var tries = 0;
+  (function wait(){
+    if (typeof OBSERVED_DATA !== 'undefined' && OBSERVED_DATA && document.querySelector('#region-board .rc')) {
+      markNew(OBSERVED_DATA);
+      var board = document.getElementById('region-board');
+      if ('IntersectionObserver' in window && board) {
+        var io = new IntersectionObserver(function(es){ if (es.some(function(e){ return e.isIntersecting; })) { io.disconnect(); floats(OBSERVED_DATA); } }, { threshold: 0.3 });
+        io.observe(board);
+      } else floats(OBSERVED_DATA);
+    } else if (tries++ < 60) setTimeout(wait, 500);
+  })();
+})();
+</script>
+<link rel="stylesheet" href="/theme-8bit.css?v=20261202c">
 </body>
 </html>
 
