@@ -368,3 +368,50 @@ body.theme-8bit .rc.rc-flash { animation:rc-flash .45s steps(2,start) 4; }
 @keyframes rc-flash { 50% { box-shadow:0 0 0 3px #ffd866, 0 0 18px rgba(255,216,102,.6); } }
 @media (prefers-reduced-motion:reduce) { body.theme-8bit .rc.rc-flash { animation:none; outline:3px solid #ffd866; } }
 @media (max-width:700px) { body.theme-8bit .px-age { font-size:10px; } }
+
+/* ===== 手機／平板（iPad）版面修正 =====
+   1. 「？」在 1100px 以下固定在標題列右上角，不再自己換到一行
+   2. 觸控裝置上把小按鈕的可點範圍放大到約 44px（外觀不變）
+   3. 披薩卡手機版：大數字靠左、「更新 N 前」跟數字同一列
+   4. 小字最小 12px；披薩店卡手機版改單欄 */
+@media (max-width:1100px) {
+  body.theme-8bit .win-bar:has(> .px-help) { position:relative; padding-right:52px !important; }
+  body.theme-8bit .win-bar > .px-help { position:absolute; top:10px; right:14px; margin:0; }
+}
+body.theme-8bit .section-title > .px-ic { flex:none; align-self:center; }
+@media (pointer:coarse) {
+  body.theme-8bit :is(.px-help, .nav-guides, .nav-tg, .language-switch button, .px-dialog button) { position:relative; }
+  body.theme-8bit :is(.px-help, .nav-guides, .nav-tg)::after { content:""; position:absolute; inset:-8px; }
+  body.theme-8bit .win-bar > .px-help { position:absolute; }
+  body.theme-8bit .px-dialog button { min-height:44px; }
+}
+body.theme-8bit .px-age { font-size:12px; }
+body.theme-8bit .pizza-today { font-size:12px; line-height:1.5; }
+body.theme-8bit .pz-why { font-size:12px; }
+@media (max-width:640px) {
+  body.theme-8bit .pbi-title-row { flex-direction:row !important; flex-wrap:wrap; align-items:flex-end; gap:10px 12px !important; }
+  body.theme-8bit .pbi-title-row > div:first-child { flex:1 1 100%; }
+  body.theme-8bit .pbi-title-row > .pz-level { flex:1 1 auto; text-align:left !important; }
+  body.theme-8bit .pbi-title-row > .px-age { margin-left:auto; align-self:flex-end; }
+  body.theme-8bit .pz-level-val { font-size:28px; }
+}
+@media (max-width:480px) {
+  body.theme-8bit #pizza-shops-grid { grid-template-columns:1fr !important; gap:10px; }
+}
+@media (min-width:481px) and (max-width:900px) {
+  body.theme-8bit #pizza-shops-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+}
+/* 手機版地區排行：名稱／分數／等級一列，長條自己一整列，不再被擠成一小截 */
+@media (max-width:480px) {
+  body.theme-8bit .hb-row { grid-template-columns:1fr auto auto; grid-template-areas:"n b l" "p p p"; gap:6px 10px; padding:4px 0; }
+  body.theme-8bit .hb-row > span:first-child { grid-area:n; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  body.theme-8bit .hb-row > .hp { grid-area:p; }
+  body.theme-8bit .hb-row > b { grid-area:b; }
+  body.theme-8bit .hb-row > .lv { grid-area:l; min-width:0; }
+}
+/* 新聞卡的「最新 N 前」已由統一的資料時間標籤顯示，原本的文字不再重複 */
+body.theme-8bit #news-updated, body.theme-8bit #twnews-updated { display:none; }
+/* 手機／平板地球：操作提示移到左下，不蓋住上方的地區標籤 */
+@media (max-width:1100px) {
+  body.theme-8bit .warmap-hint { top:auto !important; bottom:8px; max-width:calc(100% - 70px); font-size:11px !important; line-height:1.4; }
+}
