@@ -25,15 +25,40 @@
     camera.position.set(0, 0, 4);
     const earth = new THREE.Group();
     scene.add(earth);
-    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.15);
-    sun.position.set(-2, 1.5, 3);
-    scene.add(sun);
+    // Day/night from the real sun: the light lives inside the earth group at the subsolar
+    // point, so the lit half matches the current UTC time as the globe turns. The night half
+    // keeps a dim blue fill so land stays readable.
+    scene.add(new THREE.AmbientLight(0x7d93c8, 0.42));
+    const sun = new THREE.DirectionalLight(0xfff4e0, 1.35);
+    earth.add(sun);
+    earth.add(sun.target);
 
     // Deep-ocean ball under the voxels so gaps between tiles never show through.
     earth.add(new THREE.Mesh(new THREE.SphereGeometry(0.985, 64, 48),
       new THREE.MeshLambertMaterial({ color: 0x0c3a68 })));
 
+    const unit = (lon, lat, r) => {
+      const l = lon * Math.PI / 180, p = lat * Math.PI / 180;
+      return new THREE.Vector3(r * Math.cos(p) * Math.sin(l), r * Math.sin(p), r * Math.cos(p) * Math.cos(l));
+    };
+    // Subsolar point (declination + hour angle; equation of time ignored, under 4.5°).
+    function subsolar(now) {
+      const start = Date.UTC(now.getUTCFullYear(), 0, 0);
+      const day = (now.getTime() - start) / 864e5;
+      const decl = -23.44 * Math.cos(2 * Math.PI / 365.24 * (day + 10));
+      const hours = now.getUTCHours() + now.getUTCMinutes() / 60;
+      let lon = -15 * (hours - 12);
+      if (lon < -180) lon += 360;
+      return [lon, decl];
+    }
+    let sunKey = '';
+    function updateSun() {
+      const now = new Date(), key = now.getUTCHours() + ':' + Math.floor(now.getUTCMinutes() / 5);
+      if (key === sunKey) return;
+      sunKey = key;
+      const [lon, lat] = subsolar(now);
+      sun.position.copy(unit(lon, lat, 5));
+    }
     const place = (lon, lat, r, obj) => {
       const l = lon * Math.PI / 180, p = lat * Math.PI / 180;
       obj.position.set(r * Math.cos(p) * Math.sin(l), r * Math.sin(p), r * Math.cos(p) * Math.cos(l));
@@ -65,15 +90,67 @@
 
     // The atmosphere halo stays on the 2D overlay, drawn with the labels.
 
+    // Data markers, rebuilt on each data update: red voxel light pillars over regions at war
+    // (same HOT_WARS list as the cards) and NASA FIRMS fire spikes, height by fire power.
+    const markers = new THREE.Group();
+    earth.add(markers);
+    const pillarMats = [];
+    function clearMarkers() {
+      for (const o of [...markers.children]) {
+        markers.remove(o);
+        o.geometry && o.geometry.dispose();
+        o.material && o.material.dispose();
+      }
+      pillarMats.length = 0;
+    }
+    function setMarkers(regions, hotspots) {
+      clearMarkers();
+      const dummy = new THREE.Object3D();
+      const wars = (regions || []).filter(r => r.war === 'war');
+      for (const r of wars) {
+        // A stack of glowing blocks, brightest at the base.
+        for (let k = 0; k < 6; k++) {
+          const mat = new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.85 - k * 0.13,
+            blending: THREE.AdditiveBlending, depthWrite: false });
+          const box = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.034, 0.05), mat);
+          place(r.lon, r.lat, 1.045 + k * 0.05, box);
+          markers.add(box);
+          pillarMats.push({ mat, base: mat.opacity, k });
+        }
+      }
+      const hs = (hotspots || []).filter(h => typeof h.lat === 'number' && typeof h.lon === 'number');
+      if (hs.length) {
+        const spikes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.014, 0.014, 1),
+          new THREE.MeshBasicMaterial({ color: 0xff8a3d }), hs.length);
+        hs.forEach((h, i) => {
+          const len = 0.03 + Math.min(0.13, Math.sqrt(Math.max(0, h.frp || 0)) / 85);
+          place(h.lon, h.lat, 1.02 + len / 2, dummy);
+          dummy.scale.set(1, 1, len);
+          dummy.updateMatrix();
+          spikes.setMatrixAt(i, dummy.matrix);
+        });
+        spikes.instanceMatrix.needsUpdate = true;
+        markers.add(spikes);
+      }
+    }
+
     let width = 0, height = 0, radius = 1;
     return {
+      // Rendered at half resolution and scaled up with crisp pixels (CSS image-rendering)
+      // for the 8-bit look; the labels stay sharp on the 2D overlay above.
       resize(w, h, baseR, dpr) {
         width = w; height = h; radius = baseR;
-        renderer.setPixelRatio(dpr);
+        renderer.setPixelRatio(Math.max(0.5, dpr / 2));
         renderer.setSize(w, h, false);
       },
-      render(lam0, phi0, zoom) {
+      setMarkers,
+      render(lam0, phi0, zoom, tick) {
         if (!width || !height) return;
+        updateSun();
+        if (pillarMats.length) {
+          const t = (tick || 0) * 0.12;
+          for (const p of pillarMats) p.mat.opacity = Math.max(0.05, p.base * (0.65 + 0.35 * Math.sin(t - p.k * 0.7)));
+        }
         const s = radius * zoom;              // pixels per unit radius
         camera.left = -width / 2 / s; camera.right = width / 2 / s;
         camera.top = height / 2 / s; camera.bottom = -height / 2 / s;
