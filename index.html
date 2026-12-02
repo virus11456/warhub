@@ -1271,7 +1271,7 @@
 
 </style>
 <link rel="stylesheet" href="/i18n.css?v=20260916b">
-<script src="/i18n.js?v=20261201i" defer></script>
+<script src="/i18n.js?v=20261202a" defer></script>
 <script src="/cross-context.js"></script>
 <script src="/three-scenes.js?v=20261029b" defer></script>
 <script src="/kalshi-markets.js?v=20260923a" defer></script>
@@ -1448,14 +1448,20 @@
           <div class="pz-level-sub" id="pizza-index">--</div>
         </div>
       </div>
-      <div class="pz-explain">
-        <div class="pz-explain-h">什麼是披薩指數？</div>
+      <details class="pz-explain" id="pz-explain" open>
+        <summary class="pz-explain-h">什麼是披薩指數？</summary>
         <ol>
           <li><b>由來</b>民間流傳的說法。五角大廈的人如果深夜大量加班，附近披薩店外送會突然變多；過去幾次美軍行動前都有類似傳聞（見下方「歷史傳聞」）。</li>
           <li><b>怎麼看</b>本站追蹤五角大廈周邊 6 家披薩店的 Google 熱門時段人流，跟每家店平常這個時段比。附近酒吧反而冷清，代表人可能還留在辦公室。</li>
           <li><b>怎麼解讀</b>明顯比平常忙才值得留意。這只是旁證，不是證據：天氣、球賽、假日都會讓人流變動，請和其他訊號一起看。</li>
         </ol>
-      </div>
+      </details>
+      <script>
+      /* 第一次來展開說明；之後預設收合成一行，點標題再打開（記在這台裝置的瀏覽器） */
+      (function(){ var d=document.getElementById('pz-explain'); if(!d) return;
+        try { if (localStorage.getItem('pz-explain-seen')) d.open = false; else localStorage.setItem('pz-explain-seen', '1'); } catch (e) {}
+      })();
+      </script>
       <div id="pizza-radar-summary" class="pizza-radar-summary" aria-live="polite"></div>
     </div>
 
@@ -1509,7 +1515,7 @@
       <div style="grid-column:1/-1;text-align:center;padding:1.2rem;font-family:'Share Tech Mono',monospace;font-size:.7rem;color:var(--text-dim)">⏳ 計算地區風險中…</div>
     </div>
     <div style="margin-top:.7rem;font-family:'Share Tech Mono',monospace;font-size:.62rem;color:var(--text-dim)">
-      分數＝有資料的來源加權（市場 35、新聞 25、領空 15），缺值不補零。來源不齊時是暫定分數，資料有限，不是整體風險或開戰機率；暫定分數不寫入歷史。
+      分數 0–100 由市場、新聞量、空域公告等公開資料加權而成（市場 35%、新聞量 25%、空域公告 15%，其餘為衛星火點與軍機），缺資料不補零。資料不齊時標「暫定」，不寫入歷史。這不是開戰機率。
     </div>
     <!-- 🌍 全球戰爭熱點發光點陣地球（Canvas · 可旋轉/縮放 · FIRMS 火點 × 監測地區風險）-->
     <div class="warmap-wrap">
@@ -1675,111 +1681,7 @@
   </a>
 
 
-  <details id="experimental-observations" style="margin:1.5rem 0;border:1px solid var(--border);padding:1rem">
-    <summary style="cursor:pointer;color:var(--text)">WPI 實驗指數（人工權重，未回測）</summary>
-    <p style="color:var(--text-dim);line-height:1.8">以下模型未經預測能力回測，不用來觸發戰情警報。保留原有公式、數值及歷史供研究；人流不等於訂單，也不能證實軍方加班或行動。</p>
-  <!-- ══════════ 戰情摘要（指揮中心）══════════ -->
-  <div class="hero-strip">
-    <div class="hero-wpi">
-      <div class="hero-wpi-num" id="hero-wpi-num">--</div>
-      <div class="hero-wpi-meta">
-        <div class="hero-wpi-title">WPI 實驗指數</div>
-        <div class="hero-wpi-level" id="hero-wpi-level">計算中…</div>
-        <div class="hero-wpi-basis" id="hero-wpi-basis"></div>
-      </div>
-    </div>
-    <div class="hero-regions" id="hero-regions">
-      <span style="color:var(--text-dim);font-size:.75rem">⏳ 載入地區風險…</span>
-    </div>
-    <div class="hero-alert" id="hero-alert">⏳ 載入警報狀態…</div>
-  </div>
 
-  <div class="wpi-section">
-    <div class="wpi-topbar">
-      <div>
-        <div class="wpi-title">WPI 實驗指數 <span class="wpi-ver">v4.0</span></div>
-        <div class="wpi-subtitle">人工權重實驗模型 · 保留歷史比較，停止用於戰情警報</div>
-      </div>
-      <div class="wpi-badge medium" id="html-wpi-badge">⚠ <span id="html-wpi-badge-text">ELEVATED</span></div>
-    </div>
-
-    <div class="wpi-body">
-      <!-- 左：四子指標 -->
-      <div class="wpi-factors">
-        <div class="wpi-factor">
-          <div class="wpi-f-hdr"><span class="wpi-f-icon">📊</span><span class="wpi-f-name">Polymarket <em>P</em></span><span class="wpi-f-wt">×28%</span></div>
-          <div class="wpi-f-bar-wrap"><div class="wpi-f-bar"><div class="wpi-f-fill" id="html-wpi-p-fill" style="width:0%"></div></div><div class="wpi-f-val" id="html-wpi-p-val">--</div></div>
-          <div class="wpi-f-desc" id="html-wpi-p-desc">合格事件盤口的方向調整指數</div>
-        </div>
-        <div class="wpi-factor">
-          <div class="wpi-f-hdr"><span class="wpi-f-icon">✈️</span><span class="wpi-f-name">Aviation <em>A</em></span><span class="wpi-f-wt">×18%</span></div>
-          <div class="wpi-f-bar-wrap"><div class="wpi-f-bar"><div class="wpi-f-fill" id="html-wpi-a-fill" style="width:0%"></div></div><div class="wpi-f-val" id="html-wpi-a-val">--</div></div>
-          <div class="wpi-f-desc" id="html-wpi-a-desc">軍機異常活動頻率</div>
-        </div>
-        <div class="wpi-factor">
-          <div class="wpi-f-hdr"><span class="wpi-f-icon">📰</span><span class="wpi-f-name">GDELT <em>G</em></span><span class="wpi-f-wt">×10%</span></div>
-          <div class="wpi-f-bar-wrap"><div class="wpi-f-bar"><div class="wpi-f-fill" id="html-wpi-g-fill" style="width:0%"></div></div><div class="wpi-f-val" id="html-wpi-g-val">--</div></div>
-          <div class="wpi-f-desc" id="html-wpi-g-desc">全球新聞衝突報導強度</div>
-        </div>
-        <div class="wpi-factor">
-          <div class="wpi-f-hdr"><span class="wpi-f-icon"><svg class="px-ic"><use href="#ic-pizza"/></svg></span><span class="wpi-f-name">披薩人流 <em>Z</em></span><span class="wpi-f-wt">×14%</span></div>
-          <div class="wpi-f-bar-wrap"><div class="wpi-f-bar"><div class="wpi-f-fill" id="html-wpi-z-fill" style="width:0%"></div></div><div class="wpi-f-val" id="html-wpi-z-val">--</div></div>
-          <div class="wpi-f-desc" id="html-wpi-z-desc">Pentagon Pizza 指數</div>
-        </div>
-        <div class="wpi-factor">
-          <div class="wpi-f-hdr"><span class="wpi-f-icon">🔥</span><span class="wpi-f-name">FIRMS <em>F</em></span><span class="wpi-f-wt">×10%</span></div>
-          <div class="wpi-f-bar-wrap"><div class="wpi-f-bar"><div class="wpi-f-fill" id="html-wpi-f-fill" style="width:0%"></div></div><div class="wpi-f-val" id="html-wpi-f-val">--</div></div>
-          <div class="wpi-f-desc" id="html-wpi-f-desc">衛星火點異常指數</div>
-        </div>
-        <div class="wpi-factor">
-          <div class="wpi-f-hdr"><span class="wpi-f-icon">📖</span><span class="wpi-f-name">Wiki 焦慮 <em>W</em></span><span class="wpi-f-wt">×8%</span></div>
-          <div class="wpi-f-bar-wrap"><div class="wpi-f-bar"><div class="wpi-f-fill" id="html-wpi-w-fill" style="width:0%"></div></div><div class="wpi-f-val" id="html-wpi-w-val">--</div></div>
-          <div class="wpi-f-desc" id="html-wpi-w-desc">戰爭條目瀏覽量 vs 30日基準</div>
-        </div>
-        <div class="wpi-factor">
-          <div class="wpi-f-hdr"><span class="wpi-f-icon">💰</span><span class="wpi-f-name">Sentiment <em>S</em></span><span class="wpi-f-wt">×12%</span></div>
-          <div class="wpi-f-bar-wrap"><div class="wpi-f-bar"><div class="wpi-f-fill" id="html-wpi-s-fill" style="width:0%"></div></div><div class="wpi-f-val" id="html-wpi-s-val">--</div></div>
-          <div class="wpi-f-desc" id="html-wpi-s-desc">VIX · 黃金 · 油價避險情緒</div>
-        </div>
-      </div>
-
-      <!-- 中：錶盤 -->
-      <div class="wpi-gauge-wrap">
-        <svg class="wpi-arc" viewBox="0 0 220 130" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
-          <!-- 像素分段錶盤：方塊由 renderWpiGauge() 動態產生 -->
-          <g id="html-wpi-segs"></g>
-          <line id="html-wpi-needle" x1="110" y1="110" x2="110" y2="30"
-            stroke="#ffffff" stroke-width="4" stroke-linecap="butt"
-            style="transform-origin:110px 110px;transform:rotate(-90deg);transition:transform 1.2s cubic-bezier(.5,1.4,.5,1)"/>
-          <rect x="104" y="104" width="12" height="12" fill="#ffffff" opacity=".92"/>
-        </svg>
-        <div class="wpi-center">
-          <div class="wpi-num" id="html-wpi-num">0</div>
-          <div class="wpi-num-lbl">/ 100</div>
-          <div class="wpi-level" id="html-wpi-level">COMPUTING...</div>
-        </div>
-        <div class="wpi-scale">
-          <span style="color:var(--accent)">0<br><small>LOW</small></span>
-          <span style="color:var(--accent3)">50<br><small>MED</small></span>
-          <span style="color:var(--accent2)">100<br><small>MAX</small></span>
-        </div>
-        <div class="wpi-formula">WPI = 有效因子加權總和 ÷ 有效權重總和；覆蓋至少 60% 且至少 3 個有效因子才出分</div>
-      </div>
-
-    </div>
-
-    <div class="wpi-footer">
-      <span id="html-wpi-updated">⟳ 計算中…</span>
-      <span>·</span>
-      <span>Polymarket 28% · Aviation 18% · GDELT 10% · 披薩人流 14% · FIRMS 10% · Sentiment 12% · Wiki焦慮 8%</span>
-      <span>·</span>
-      <span style="color:rgba(255,255,255,.25)">僅供參考，非投資建議</span>
-    </div>
-  </div>
-
-
-
-  </details>
 
   <!-- ══════════ 🛡️ 台灣民眾準備指南（導向避難指南）══════════ -->
   <div class="card" id="prep-guides-card" style="margin-bottom:1.5rem">
@@ -2184,6 +2086,112 @@
   </section>
 
 
+  <details id="experimental-observations" style="margin:0 0 1.5rem;border:1px solid var(--border);padding:1rem">
+    <summary style="cursor:pointer;color:var(--text)">WPI 實驗指數（人工權重，未回測）</summary>
+    <p style="color:var(--text-dim);line-height:1.8">以下模型未經預測能力回測，不用來觸發戰情警報。保留原有公式、數值及歷史供研究；人流不等於訂單，也不能證實軍方加班或行動。</p>
+  <!-- ══════════ 戰情摘要（指揮中心）══════════ -->
+  <div class="hero-strip">
+    <div class="hero-wpi">
+      <div class="hero-wpi-num" id="hero-wpi-num">--</div>
+      <div class="hero-wpi-meta">
+        <div class="hero-wpi-title">WPI 實驗指數</div>
+        <div class="hero-wpi-level" id="hero-wpi-level">計算中…</div>
+        <div class="hero-wpi-basis" id="hero-wpi-basis"></div>
+      </div>
+    </div>
+    <div class="hero-regions" id="hero-regions">
+      <span style="color:var(--text-dim);font-size:.75rem">⏳ 載入地區風險…</span>
+    </div>
+    <div class="hero-alert" id="hero-alert">⏳ 載入警報狀態…</div>
+  </div>
+
+  <div class="wpi-section">
+    <div class="wpi-topbar">
+      <div>
+        <div class="wpi-title">WPI 實驗指數 <span class="wpi-ver">v4.0</span></div>
+        <div class="wpi-subtitle">人工權重實驗模型 · 保留歷史比較，停止用於戰情警報</div>
+      </div>
+      <div class="wpi-badge medium" id="html-wpi-badge">⚠ <span id="html-wpi-badge-text">ELEVATED</span></div>
+    </div>
+
+    <div class="wpi-body">
+      <!-- 左：四子指標 -->
+      <div class="wpi-factors">
+        <div class="wpi-factor">
+          <div class="wpi-f-hdr"><span class="wpi-f-icon">📊</span><span class="wpi-f-name">Polymarket <em>P</em></span><span class="wpi-f-wt">×28%</span></div>
+          <div class="wpi-f-bar-wrap"><div class="wpi-f-bar"><div class="wpi-f-fill" id="html-wpi-p-fill" style="width:0%"></div></div><div class="wpi-f-val" id="html-wpi-p-val">--</div></div>
+          <div class="wpi-f-desc" id="html-wpi-p-desc">合格事件盤口的方向調整指數</div>
+        </div>
+        <div class="wpi-factor">
+          <div class="wpi-f-hdr"><span class="wpi-f-icon">✈️</span><span class="wpi-f-name">Aviation <em>A</em></span><span class="wpi-f-wt">×18%</span></div>
+          <div class="wpi-f-bar-wrap"><div class="wpi-f-bar"><div class="wpi-f-fill" id="html-wpi-a-fill" style="width:0%"></div></div><div class="wpi-f-val" id="html-wpi-a-val">--</div></div>
+          <div class="wpi-f-desc" id="html-wpi-a-desc">軍機異常活動頻率</div>
+        </div>
+        <div class="wpi-factor">
+          <div class="wpi-f-hdr"><span class="wpi-f-icon">📰</span><span class="wpi-f-name">GDELT <em>G</em></span><span class="wpi-f-wt">×10%</span></div>
+          <div class="wpi-f-bar-wrap"><div class="wpi-f-bar"><div class="wpi-f-fill" id="html-wpi-g-fill" style="width:0%"></div></div><div class="wpi-f-val" id="html-wpi-g-val">--</div></div>
+          <div class="wpi-f-desc" id="html-wpi-g-desc">全球新聞衝突報導強度</div>
+        </div>
+        <div class="wpi-factor">
+          <div class="wpi-f-hdr"><span class="wpi-f-icon"><svg class="px-ic"><use href="#ic-pizza"/></svg></span><span class="wpi-f-name">披薩人流 <em>Z</em></span><span class="wpi-f-wt">×14%</span></div>
+          <div class="wpi-f-bar-wrap"><div class="wpi-f-bar"><div class="wpi-f-fill" id="html-wpi-z-fill" style="width:0%"></div></div><div class="wpi-f-val" id="html-wpi-z-val">--</div></div>
+          <div class="wpi-f-desc" id="html-wpi-z-desc">Pentagon Pizza 指數</div>
+        </div>
+        <div class="wpi-factor">
+          <div class="wpi-f-hdr"><span class="wpi-f-icon">🔥</span><span class="wpi-f-name">FIRMS <em>F</em></span><span class="wpi-f-wt">×10%</span></div>
+          <div class="wpi-f-bar-wrap"><div class="wpi-f-bar"><div class="wpi-f-fill" id="html-wpi-f-fill" style="width:0%"></div></div><div class="wpi-f-val" id="html-wpi-f-val">--</div></div>
+          <div class="wpi-f-desc" id="html-wpi-f-desc">衛星火點異常指數</div>
+        </div>
+        <div class="wpi-factor">
+          <div class="wpi-f-hdr"><span class="wpi-f-icon">📖</span><span class="wpi-f-name">Wiki 焦慮 <em>W</em></span><span class="wpi-f-wt">×8%</span></div>
+          <div class="wpi-f-bar-wrap"><div class="wpi-f-bar"><div class="wpi-f-fill" id="html-wpi-w-fill" style="width:0%"></div></div><div class="wpi-f-val" id="html-wpi-w-val">--</div></div>
+          <div class="wpi-f-desc" id="html-wpi-w-desc">戰爭條目瀏覽量 vs 30日基準</div>
+        </div>
+        <div class="wpi-factor">
+          <div class="wpi-f-hdr"><span class="wpi-f-icon">💰</span><span class="wpi-f-name">Sentiment <em>S</em></span><span class="wpi-f-wt">×12%</span></div>
+          <div class="wpi-f-bar-wrap"><div class="wpi-f-bar"><div class="wpi-f-fill" id="html-wpi-s-fill" style="width:0%"></div></div><div class="wpi-f-val" id="html-wpi-s-val">--</div></div>
+          <div class="wpi-f-desc" id="html-wpi-s-desc">VIX · 黃金 · 油價避險情緒</div>
+        </div>
+      </div>
+
+      <!-- 中：錶盤 -->
+      <div class="wpi-gauge-wrap">
+        <svg class="wpi-arc" viewBox="0 0 220 130" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+          <!-- 像素分段錶盤：方塊由 renderWpiGauge() 動態產生 -->
+          <g id="html-wpi-segs"></g>
+          <line id="html-wpi-needle" x1="110" y1="110" x2="110" y2="30"
+            stroke="#ffffff" stroke-width="4" stroke-linecap="butt"
+            style="transform-origin:110px 110px;transform:rotate(-90deg);transition:transform 1.2s cubic-bezier(.5,1.4,.5,1)"/>
+          <rect x="104" y="104" width="12" height="12" fill="#ffffff" opacity=".92"/>
+        </svg>
+        <div class="wpi-center">
+          <div class="wpi-num" id="html-wpi-num">0</div>
+          <div class="wpi-num-lbl">/ 100</div>
+          <div class="wpi-level" id="html-wpi-level">COMPUTING...</div>
+        </div>
+        <div class="wpi-scale">
+          <span style="color:var(--accent)">0<br><small>LOW</small></span>
+          <span style="color:var(--accent3)">50<br><small>MED</small></span>
+          <span style="color:var(--accent2)">100<br><small>MAX</small></span>
+        </div>
+        <div class="wpi-formula">WPI = 有效因子加權總和 ÷ 有效權重總和；覆蓋至少 60% 且至少 3 個有效因子才出分</div>
+      </div>
+
+    </div>
+
+    <div class="wpi-footer">
+      <span id="html-wpi-updated">⟳ 計算中…</span>
+      <span>·</span>
+      <span>Polymarket 28% · Aviation 18% · GDELT 10% · 披薩人流 14% · FIRMS 10% · Sentiment 12% · Wiki焦慮 8%</span>
+      <span>·</span>
+      <span style="color:rgba(255,255,255,.25)">僅供參考，非投資建議</span>
+    </div>
+  </div>
+
+
+
+  </details>
+
   <section id="disclaimer" class="site-disclaimer" aria-labelledby="disclaimer-title">
     <h2 id="disclaimer-title">免責聲明</h2>
     <p>本站為公開資料觀測與實驗展示，並非官方警報服務，不提供戰爭發生預測。內容僅供資訊參考，不構成投資、醫療、法律或人身安全建議。</p>
@@ -2376,9 +2384,13 @@ function renderPizzaLevel(json) {
   // 沒有即時人流時，至少顯示「平常這時段」的平均（明確標示不是即時值）
   const usual = sum.level ? null : usualNowAverage(json?.pizza);
   if (usual) [t, c] = [`平常 ${usual.avg}%`, 'var(--text)'];
+  // 有即時值的店全都比平常冷清時，不說「正常」，照實寫冷清
+  const live = (json?.pizza || []).filter(s => s && typeof s.busyness === 'number');
+  if (sum.level === 'normal' && live.length && live.every(s => s.status === 'quiet')) [t, c] = ['比平常冷清', 'var(--accent)'];
   if (lv) { lv.textContent = t; lv.style.color = c; }
   if (ix) ix.textContent = typeof sum.index === 'number' ? `異常指數 ${Math.round(sum.index)} / 100`
-    : usual ? `這時段 ${usual.n} 家平均 · 不是即時值` : '異常指數：資料不足';
+    : usual ? `這時段 ${usual.n} 家平均 · 不是即時值`
+    : `異常指數要 2 家以上有即時值才算（目前 ${live.length} 家）`;
 }
 
 // 營業狀態：有即時人流＝營業中；BestTime 明確回報 Closed＝未營業；其餘（未建檔、非查詢時段、查詢失敗）＝未知
@@ -2918,7 +2930,13 @@ function renderPizzaRadar(json) {
     detail = `華府 ${dc || '--'} 的資料。${late.length && late.length !== hot.length ? `其中 ${late.join('、')} 已過營業時間仍有人流。` : ''}${late.length ? 'Google 平常不會為打烊的店顯示人流。' : ''}`;
     tone = 'hot';
   }
-  else { headline = `${live.length}/${shops.length} 家店有即時人流，都在平常範圍內`; detail = `華府 ${dc || '--'} 的資料。`; tone = 'ok'; }
+  else {
+    const quiet = live.filter(s => s.status === 'quiet').length;
+    headline = quiet === live.length ? `${live.length}/${shops.length} 家店有即時人流，比平常冷清`
+      : quiet ? `${live.length}/${shops.length} 家店有即時人流，沒有比平常忙（${quiet} 家偏冷清）`
+      : `${live.length}/${shops.length} 家店有即時人流，都在平常範圍內`;
+    detail = `華府 ${dc || '--'} 的資料。`; tone = 'ok';
+  }
   el.className = 'pizza-radar-summary ' + tone;
   el.innerHTML = `<strong>${escapeHtml(headline)}</strong><span>${escapeHtml(detail)}人流變化不等於軍事行動，需交叉查證。</span>`;
 }
@@ -3069,7 +3087,16 @@ function regionSpark(key, color, noMarket) {
 // The big number is the median of the last 3 runs (~6 h); say so and give this run's own score when it differs.
 function regionShownNote(r, observation) {
   if (observation.provisional || r.display?.method !== 'median3' || !Number.isFinite(r.score_raw)) return '';
-  return Math.round(r.score_raw) === Math.round(r.score) ? ' · 近 3 次中位數' : ` · 近 3 次中位數（本次 ${Math.round(r.score_raw)}）`;
+  return Math.round(r.score_raw) === Math.round(r.score) ? '' : ` · 這次 ${Math.round(r.score_raw)}`;
+}
+const REGION_MEDIAN_TIP = '大數字是近 3 次更新（約 6 小時）的中間值，避免單次新聞讓分數忽高忽低；「這次」是最新一輪自己的分數。';
+// 新聞量跟平常比：用「多／少 N%」，小於 10% 視為持平
+function newsVsUsual(delta) {
+  if (typeof delta !== 'number' || !Number.isFinite(delta)) return '--';
+  const n = Math.round(Math.abs(delta));
+  if (n < 10) return '<span style="color:var(--text-dim)">持平</span>';
+  if (delta <= -95) return '<span style="color:var(--accent)">幾乎沒有</span>';
+  return delta > 0 ? `<span style="color:var(--accent2)">偏多 ${n}%</span>` : `<span style="color:var(--accent)">偏少 ${n}%</span>`;
 }
 
 // 首屏：分數最高的地區（說明為什麼）＋ 五區排行。只讀 renderRegions 拿到的資料，不改分數。
@@ -3131,14 +3158,14 @@ function renderHeroBoard(regions) {
 function renderRegions(regions) {
   const board = document.getElementById('region-board');
   if (board) {
-    board.innerHTML = regions.map(r => {
+    // 與排行同一順序：有分數的照分數由高到低，沒分數的放最後
+    const ordered = [...regions].sort((a, b) => (regionalObservation(b).score ?? -1) - (regionalObservation(a).score ?? -1));
+    board.innerHTML = ordered.map(r => {
       const observation = regionalObservation(r);
       const st = observation.provisional ? {color:'var(--accent)',zh:'暫定觀測'} : REGION_LEVEL_STYLE[r.level] || REGION_LEVEL_STYLE.INSUFFICIENT_DATA;
       const f = r.factors || {};
       const trend = observation.provisional ? '' : trendArrow(r.score, r.key);
-      const gdeltDelta = f.gdelt_delta != null
-        ? `<span style="color:${f.gdelt_delta > 10 ? 'var(--accent2)' : f.gdelt_delta < -10 ? 'var(--accent)' : 'var(--text-dim)'}">${f.gdelt_delta > 0 ? '+' : ''}${f.gdelt_delta}%</span>`
-        : '--';
+      const gdeltDelta = newsVsUsual(f.gdelt_delta);
       // 每列都渲染（缺值顯示 --），確保各卡高度一致
       const factorRow = (label, val, extra) => {
         const has = val != null;
@@ -3149,19 +3176,19 @@ function renderRegions(regions) {
       return `<article class="rc" style="--c:${st.color}" data-region="${escapeHtml(r.key)}">
         <div class="rc-head">
           <span class="rc-name">${r.flag} ${escapeHtml(r.name)}</span>
-          <span class="rc-score">${shown == null ? '--' : shown}</span>
+          <span class="rc-score" title="${escapeHtml(REGION_MEDIAN_TIP)}">${shown == null ? '--' : shown}</span>
         </div>
-        <div class="rc-sub">${trend ? `<span class="rc-trend">${trend}</span>` : ''}${observation.score == null ? '' : `<span class="chip">${observation.provisional ? (observation.count === 1 ? '單一來源觀測' : '暫定觀測') : st.zh}</span>`}${hotWarTag(r)}<span>${observation.score == null ? '尚無有效計分資料' : observation.provisional ? '' : '多來源觀測'}${observation.score == null ? '' : `${observation.provisional ? '' : ' · '}${observation.count}/${r.factors?.no_market ? 2 : 3} 來源`}${r.factors?.no_market ? ' · 無市場題目' : ''}${regionShownNote(r, observation)}</span></div>
+        <div class="rc-sub">${trend ? `<span class="rc-trend">${trend}</span>` : ''}${observation.score == null ? '' : `<span class="chip">${observation.provisional ? (observation.count === 1 ? '單一來源觀測' : '暫定觀測') : st.zh}</span>`}${hotWarTag(r)}<span title="${escapeHtml(REGION_MEDIAN_TIP)}">${observation.score == null ? '資料不足，暫不計分' : (() => { const need = r.factors?.no_market ? 2 : 3; return observation.count >= need ? `${need} 項資料齊全` : `${observation.count}/${need} 項資料`; })()}${r.factors?.no_market ? ' · 沒有相關市場題目' : ''}${regionShownNote(r, observation)}</span></div>
         <div class="hp" role="img" aria-label="${shown == null ? '無分數' : shown + ' / 100'}"><i style="--w:${shown ?? 0}%"></i></div>
-        <div class="kalshi-region-reference" data-kalshi-region="${escapeHtml(r.key)}"></div>
         <div class="rc-detail">
-          ${factorRow('市場盤口', f.poly)}
-          ${factorRow(f.gdelt_source === 'events' ? '新聞事件' : '新聞強度', f.gdelt, gdeltDelta)}
-          ${factorRow('領空', f.notam, f.notam_closure ? '⛔ 關閉' : f.notam_danger == null ? null
-            : f.notam == null ? `${f.notam_danger} 筆·累積中` : `${f.notam_danger}／平常 ${f.notam_baseline ?? '--'}`)}
+          ${factorRow('市場', f.poly)}
+          ${factorRow('新聞量', f.gdelt, gdeltDelta)}
+          ${factorRow('空域公告', f.notam, f.notam_closure ? '⛔ 關閉' : f.notam_danger == null ? null
+            : f.notam == null ? `${f.notam_danger} 筆·累積中` : `${f.notam_danger} 筆（平常 ${f.notam_baseline == null ? '--' : Math.round(f.notam_baseline)}）`)}
           ${regionSpark(r.key, st.color, !!r.factors?.no_market)}
         </div>
         ${regionHeadline(r)}
+        <div class="kalshi-region-reference" data-kalshi-region="${escapeHtml(r.key)}"></div>
         <button type="button" class="rc-more" aria-expanded="false" onclick="const c=this.closest('.rc');this.setAttribute('aria-expanded',c.classList.toggle('open'));this.textContent=c.classList.contains('open')?'收合細項':'看三項分數與 7 天走勢'">看三項分數與 7 天走勢</button>
         <div class="rc-market" title="${r.top_market ? escapeHtml(r.top_market) : ''}">${r.top_market ? '📊 ' + escapeHtml(zhMarket(r.top_market)) : '&nbsp;'}</div>
       </article>`;
@@ -3201,7 +3228,9 @@ function renderAirActivity(json) {
     let notice;
     if (danger == null) notice = '<span class="air-dim">無新鮮完整資料</span>';
     else {
-      notice = `危險公告 ${danger} 筆` + (usual == null ? ' <span class="air-dim">平常值累積中</span>' : ` <span class="air-dim">平常 ${usual}</span><span class="air-tag ${cmp}">${tagText[cmp]}</span>`);
+      // 跟平常差不多的區不再逐列重複標籤（上方摘要已說明），只標出偏多／偏少
+      notice = `危險公告 ${danger} 筆` + (usual == null ? ' <span class="air-dim">平常值累積中</span>'
+        : ` <span class="air-dim">（平常 ${Math.round(usual)}）</span>${cmp && cmp !== 'same' ? `<span class="air-tag ${cmp}">${tagText[cmp]}</span>` : ''}`);
       if (f.notam_closure === true) notice += '<span class="air-tag up">⛔ 有關閉公告</span>';
     }
     const at = Date.parse(n.observed_at);
@@ -3209,11 +3238,11 @@ function renderAirActivity(json) {
     const planes = Number.isInteger(f.avi_count) && f.avi_count >= 0 ? `${f.avi_count} 架` : '--';
     return `<div class="air-row"><div>${r.flag || ''} ${escapeHtml(r.name || r.key)}${age}</div><div>${notice}</div><div style="text-align:right">${planes}</div></div>`;
   }).join('');
-  rowsEl.innerHTML = '<div class="air-row air-head"><div>地區</div><div>領空公告（NOTAM）</div><div style="text-align:right">附近軍機</div></div>' + rows;
+  rowsEl.innerHTML = '<div class="air-row air-head"><div>地區</div><div>空域公告（NOTAM）</div><div style="text-align:right">附近軍機</div></div>' + rows;
   let summary;
   if (closed.length) summary = `${closed.join('、')}有領空關閉公告，值得留意。`;
   else if (more.length) summary = `${more.join('、')}的危險公告明顯多於平常。`;
-  else if (compared) summary = '各區危險公告都跟平常差不多。';
+  else if (compared) summary = compared === regions.length ? '各區危險公告都跟平常差不多。' : `可比較的 ${compared} 區危險公告都跟平常差不多。`;
   else summary = '領空公告資料不足，暫時不能和平常比較。';
   const total = json.aviation && json.aviation.summary && Number.isInteger(json.aviation.summary.total) ? json.aviation.summary.total : null;
   if (total != null) summary += ` 全球目前可見軍機 ${total} 架。`;
@@ -3764,8 +3793,8 @@ function renderTaiwanInsight(json) {
     const comparisonAt=typeof m.comparison_at==='string'?Date.parse(m.comparison_at):NaN;
     const hours=(at-comparisonAt)/3600000;
     const comparable=price!=='缺資料'&&!expired&&Number.isFinite(end)&&Number.isFinite(m.delta_pp)&&Math.abs(m.delta_pp)<=100&&Number.isFinite(comparisonAt)&&hours>=20&&hours<=28;
-    const comparison=expired?'題目已到期，暫停比較':!Number.isFinite(end)?'截止時間缺資料，暫停比較':price==='缺資料'?'報價缺資料，暫停比較':comparable?`較約 ${hours.toFixed(1)} 小時前 ${m.delta_pp>0?'+':''}${m.delta_pp} 個百分點`:'同題比較資料累積中或缺少可核對時間';
-    return `<div class="ti-market">${link('https://polymarket.com/market/'+encodeURIComponent(m.slug),chineseTitle(m.question_zh,m.question))}<div>YES 報價 ${price} · ${comparison}</div>${marketHistoryChart(m.history_30d)}<div class="ti-note">${expired?'歷史快照報價':'報價快照時間'}（台北）${escapeHtml(fmt(v.as_of))}</div><details class="reading-details"><summary>時間與比較依據</summary>${comparable?`<div>比較基準時間（台北）${escapeHtml(fmt(m.comparison_at))}</div>`:''}<div>到期時間（台北）${escapeHtml(fmt(m.end_date))}；不同截止日不直接比較。</div></details></div>`;
+    const comparison=expired?'題目已到期，暫停比較':!Number.isFinite(end)?'截止時間缺資料，暫停比較':price==='缺資料'?'報價缺資料，暫停比較':comparable?(Math.abs(m.delta_pp)<0.05?`沒變（過去 ${Math.round(hours)} 小時）`:`${m.delta_pp>0?'上升':'下降'} ${Math.abs(m.delta_pp)} 個百分點（過去 ${Math.round(hours)} 小時）`):'比較資料還在累積';
+    return `<div class="ti-market">${link('https://polymarket.com/market/'+encodeURIComponent(m.slug),chineseTitle(m.question_zh,m.question))}<div>市場認為會發生的機率 ${price} · ${comparison}</div>${marketHistoryChart(m.history_30d)}<div class="ti-note">${expired?'歷史快照報價':'報價快照時間'}（台北）${escapeHtml(fmt(v.as_of))}</div><details class="reading-details"><summary>時間與比較依據</summary>${comparable?`<div>比較基準時間（台北）${escapeHtml(fmt(m.comparison_at))}</div>`:''}<div>到期時間（台北）${escapeHtml(fmt(m.end_date))}；不同截止日不直接比較。</div></details></div>`;
   }).join('')||'<div>目前沒有有效的台海市場題目。</div>';
   const conclusion=a.status==='elevated'?'共機活動偏高，值得持續關注；這不是開戰判定。':a.status==='within_baseline'?'共機活動未超過比較門檻；不能因此判定安全或不會開戰。':'官方活動資料尚不足，暫時不能判讀變化。';
   el.innerHTML=`<section class="ti-panel"><p class="ti-conclusion">${escapeHtml(conclusion)}</p><details class="reading-details"><summary>官方數字怎麼比較？</summary>${official}</details></section><section class="ti-panel ti-market-section"><strong>市場｜各題價格怎麼變？</strong><div class="ti-markets">${markets}</div></section><p class="ti-note">洞察資料時間 ${escapeHtml(fmt(v.as_of))}（台北）。這些觀測時間與定義不同；目前不自動判定互相證實或即將升級。</p><details class="reading-details ti-limits"><summary>新聞取樣與資料限制</summary>${limits}</details>`;
@@ -3775,7 +3804,7 @@ function renderTaiwanInsight(json) {
     let reading='<strong>交叉閱讀重點</strong><p>先核對官方活動基準，再查看逐題市場變動；領空公告用來提供航空運作背景，三者不能互相代替。</p>';
     if(context.market){
       const m=context.market;
-      reading+='<p>目前可比較的 '+context.comparable+' 個題目中，報價變動幅度最大：'+link('https://polymarket.com/market/'+encodeURIComponent(m.slug),chineseTitle(m.question_zh,m.question))+'；YES 較約 24 小時前 '+(m.delta_pp>0?'+':'')+m.delta_pp+' 個百分點。不同題目方向與截止日不同，這不是整體風險升降。</p>';
+      reading+='<p>目前可比較的 '+context.comparable+' 個題目中，報價變動幅度最大：'+link('https://polymarket.com/market/'+encodeURIComponent(m.slug),chineseTitle(m.question_zh,m.question))+'；機率約 24 小時內'+(m.delta_pp>0?'上升 ':'下降 ')+Math.abs(m.delta_pp)+' 個百分點。不同題目方向與截止日不同，這不是整體風險升降。</p>';
     }else reading+='<p>尚無足夠的同題市場比較，暫不挑選變動最大題目。</p>';
     const n=context.notac;
     if(n.status==='partial'||n.status==='complete'){
@@ -4793,7 +4822,7 @@ async function fetchFirmsEvents() { /* no-op: 改由 fetchRealPizzaData 從 data
   links.forEach(function(a){ var el=document.getElementById(a.getAttribute('href').slice(1)); if(el) io.observe(el); });
 })();
 </script>
-<link rel="stylesheet" href="/theme-8bit.css?v=20261201k">
+<link rel="stylesheet" href="/theme-8bit.css?v=20261202a">
 </body>
 </html>
 
