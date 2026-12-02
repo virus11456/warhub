@@ -4455,7 +4455,7 @@ const WarGlobe = (function(){
     }
     // 邊緣不再畫硬線，改由大氣光暈自然收邊（更像真實星球）
   }
-  // 點地區分數圈 → 捲到該地區卡片並閃一下（只認正面半球、在圈或標籤附近的點擊）
+  // 點地區分數圈 → 捲到該地區卡片並亮一下（只認正面半球、在圈或標籤附近的點擊）
   function hitRegion(e){
     const b=view.getBoundingClientRect(), x=e.clientX-b.left, y=e.clientY-b.top;
     let best=null, bestD=1e9;
