@@ -86,7 +86,7 @@ w.renderPizzaBlock({pizza:[],pizza_summary:{},bars:{available:true,emptiness:19.
   {name:"Ireland's Four Courts",live_available:true,live_busyness:49,delta:13}]}});
 assert.equal(d.querySelector('#pizza-bars-line').textContent,'Crystal City Sports Pub 比平常冷清（整體比平常 +10 個百分點，3/4 家有即時資料）');
 w.renderPizzaBlock({pizza:[],pizza_summary:{level:null,index:null},bars:{available:false,reason:'非下班時段'}});
-assert.equal(d.querySelector('#pizza-level').textContent,'--');assert.ok(d.querySelector('#pizza-index').textContent.includes('資料不足'));
+assert.equal(d.querySelector('#pizza-level').textContent,'--');assert.ok(d.querySelector('#pizza-index').textContent.includes('2 家以上有即時值才算'));
 assert.ok(d.querySelector('#pizza-bars-line').textContent.includes('等待查詢時段'));}
 {const w=d.defaultView;w.eval(fs.readFileSync('three-scenes.js','utf8'));
 const st=w.pizzaOpenStates({pizza:[{name:'We, The Pizza',is_open:true,busyness:70},{name:'Extreme Pizza',is_open:false},{name:'Pizzato Pizza',is_open:null}],
@@ -183,7 +183,7 @@ const regions=[{key:'taiwan',name:'台海',factors:{notam_danger:20,notam_baseli
  {key:'mideast',name:'美伊 / 中東',factors:{notam_danger:12,notam_baseline:0,avi_count:null}}];
 w.renderAirActivity({regions,notams:{korea:{stale:true,observed_at:new Date().toISOString()}},aviation:{summary:{total:444}}});
 assert.ok(sum().includes('美伊 / 中東的危險公告明顯多於平常'));assert.ok(sum().includes('444'));
-assert.ok(rows().includes('跟平常差不多'));assert.ok(rows().includes('無新鮮完整資料'));assert.ok(rows().includes('資料較舊'));
+assert.ok(!rows().includes('跟平常差不多'),'no repeated same-as-usual tag per row');assert.ok(rows().includes('無新鮮完整資料'));assert.ok(rows().includes('資料較舊'));
 assert.ok(rows().includes('0 架'));assert.ok(!rows().includes('null'));
 w.renderAirActivity({regions:[{...regions[0],factors:{...regions[0].factors,notam_closure:true}}],notams:{}});
 assert.ok(sum().includes('有領空關閉公告'));
@@ -248,8 +248,8 @@ if(mode==='valid'){
  const board=d.querySelector('#region-board');
  assert.ok(board.textContent.includes('單一來源觀測'));
  assert.ok(!board.textContent.includes('資料有限'),'caveat shown once under the board, not on every card');
- assert.ok(board.parentElement.textContent.includes('資料有限，不是整體風險'));
- assert.ok(board.textContent.includes('尚無有效計分資料'));
+ assert.ok(board.parentElement.textContent.includes('這不是開戰機率'));
+ assert.ok(board.textContent.includes('資料不足，暫不計分'));
  assert.ok(!board.textContent.includes('參考（不計分）'),'aircraft/heat reference line removed; aircraft live in the air card');
  assert.ok(!board.textContent.includes('INSUFFICIENT_DATA'));
  assert.ok(!board.textContent.includes('CRITICAL'));
@@ -317,7 +317,7 @@ if(mode==='valid'){
   const insight={version:1,as_of:new Date().toISOString(),activity:{status:'within_baseline',baseline_days:20,median:10,latest:{date:'2026-09-13',aircraft:0,ships:5,period_end:new Date().toISOString(),source_url:'https://air.mnd.gov.tw/TW/News/News_Detail.aspx?CID=213&ID=1'}},news:{sample_24h:2,publishers_24h:1},markets:[{slug:'test',question:'English title',question_zh:'台海市場中文問題',yes_percent:10,delta_pp:3,comparison_hours:24,comparison_at:new Date(Date.now()-24*3600000).toISOString(),end_date:'2030-01-01T00:00:00Z'}],timeline:[{at:new Date().toISOString(),title:'測試新聞',time_label:'新聞發稿時間',url:'javascript:alert(1)'}]};
   w.renderTaiwanInsight({taiwan_insight:insight});
   assert.ok(d.querySelector('#taiwan-insight-body').textContent.includes('共機 0 架次'));
-  assert.ok(d.querySelector('#taiwan-insight-body').textContent.includes('+3 個百分點'));
+  assert.ok(d.querySelector('#taiwan-insight-body').textContent.includes('上升 3 個百分點'));
   assert.ok(d.querySelector('#taiwan-insight-body').textContent.includes('台海市場中文問題'));
   assert.ok(d.querySelector('#taiwan-insight-body').textContent.includes('有限樣本'));
   assert.ok(d.querySelector('#taiwan-insight-body .ti-market-section .ti-markets'));
@@ -359,17 +359,17 @@ if(mode==='valid'){
     [{yes_percent:101},'報價缺資料'],
     [{end_date:null},'截止時間缺資料'],
     [{end_date:new Date(Date.now()-1000).toISOString()},'題目已到期'],
-    [{comparison_at:null},'缺少可核對時間'],
-    [{comparison_at:new Date(Date.now()-30*3600000).toISOString()},'缺少可核對時間'],
-    [{delta_pp:NaN},'缺少可核對時間']
+    [{comparison_at:null},'比較資料還在累積'],
+    [{comparison_at:new Date(Date.now()-30*3600000).toISOString()},'比較資料還在累積'],
+    [{delta_pp:NaN},'比較資料還在累積']
   ]){
     w.renderTaiwanInsight({taiwan_insight:{...insight,markets:[{...market,...extra}]}});
     assert.ok(ti().includes(message));
-    assert.ok(!ti().includes('+3 個百分點'));
+    assert.ok(!ti().includes('上升 3 個百分點'));
   }
   w.renderTaiwanInsight({taiwan_insight:{...insight,markets:[{...market,yes_percent:0,delta_pp:0}]}});
-  assert.ok(ti().includes('YES 報價 0%'));
-  assert.ok(ti().includes('0 個百分點'));
+  assert.ok(ti().includes('市場認為會發生的機率 0%'));
+  assert.ok(ti().includes('沒變（過去'));
   assert.ok(ti().includes('比較基準時間'));
   assert.ok(ti().includes('報價快照時間'));
   w.renderTaiwanInsight({taiwan_insight:insight});
