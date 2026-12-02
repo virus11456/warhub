@@ -357,3 +357,14 @@ body.theme-8bit .px-float.up { color:#ff5a4e; } body.theme-8bit .px-float.down {
   body.theme-8bit .win-bar:has(> .px-help) { position:relative; padding-right:48px !important; }
   body.theme-8bit .win-bar > .px-help { position:absolute; top:10px; right:12px; margin:0; }
 }
+/* 資料新鮮度標籤：正常灰色，超過該卡平常更新間隔變橘色 */
+body.theme-8bit .px-age { flex:none; margin-left:auto; padding:2px 6px; font-family:var(--f-pix); font-size:11px; color:var(--text-dim);
+  border:1px solid rgba(150,170,200,.25); white-space:nowrap; }
+body.theme-8bit .px-age.stale { color:#0a0d14; background:#e8a33a; border-color:#e8a33a; }
+body.theme-8bit .win-bar .px-age ~ .px-help { margin-left:8px; }
+body.theme-8bit .win-bar :is([id$="-updated"],.osint-updated) ~ .px-age { margin-left:8px; }
+/* 從地球點地區跳到卡片時亮兩下 */
+body.theme-8bit .rc.rc-flash { animation:rc-flash .45s steps(2,start) 4; }
+@keyframes rc-flash { 50% { box-shadow:0 0 0 3px #ffd866, 0 0 18px rgba(255,216,102,.6); } }
+@media (prefers-reduced-motion:reduce) { body.theme-8bit .rc.rc-flash { animation:none; outline:3px solid #ffd866; } }
+@media (max-width:700px) { body.theme-8bit .px-age { font-size:10px; } }

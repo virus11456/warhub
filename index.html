@@ -1271,7 +1271,7 @@
 
 </style>
 <link rel="stylesheet" href="/i18n.css?v=20260916b">
-<script src="/i18n.js?v=20261202c" defer></script>
+<script src="/i18n.js?v=20261202d" defer></script>
 <script src="/cross-context.js"></script>
 <script src="/three-scenes.js?v=20261202a" defer></script>
 <script src="/kalshi-markets.js?v=20260923a" defer></script>
@@ -1526,7 +1526,7 @@
           <button type="button" id="wm-zout" aria-label="縮小">－</button>
           <button type="button" id="wm-zreset" aria-label="重設視圖">⟲</button>
         </div>
-        <div class="warmap-hint" id="warmap-hint">🖱️ 拖曳旋轉 · 滾輪縮放　📱 拖曳/雙指</div>
+        <div class="warmap-hint" id="warmap-hint">🖱️ 拖曳旋轉 · 滾輪縮放　📱 拖曳/雙指 · 點分數圈看該區</div>
       </div>
       <div class="warmap-legend">
         <span><i class="wm-fire"></i>紅點＝監測區衛星熱異常（可能是野火、工業熱源；未確認戰火）</span>
@@ -4339,7 +4339,7 @@ const WarGlobe = (function(){
   let cv, ctx, view, W=0, H=0, cx=0, cy=0, baseR=0, DPR=1;
   let lam0=60*DEG, phi0=18*DEG, zoom=1, t=0, lastT=0;
   let regions=[], hotspots=[];
-  let dragging=false, lastX=0, lastY=0, pts=new Map(), pinchD=0;
+  let dragging=false, lastX=0, lastY=0, pts=new Map(), pinchD=0, downX=0, downY=0, moved=0;
   let raf=null, inView=true, hidden=false;
   let glCanvas=null, gl3d=null;   // three.js 地球本體（載入成功才啟用，失敗沿用 2D）
   const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -4455,6 +4455,25 @@ const WarGlobe = (function(){
     }
     // 邊緣不再畫硬線，改由大氣光暈自然收邊（更像真實星球）
   }
+  // 點地區分數圈 → 捲到該地區卡片並亮一下（只認正面半球、在圈或標籤附近的點擊）
+  function hitRegion(e){
+    const b=view.getBoundingClientRect(), x=e.clientX-b.left, y=e.clientY-b.top;
+    let best=null, bestD=1e9;
+    for(const rg of regions){ if(!rg.key) continue; const p=proj(rg.lon,rg.lat); if(p.c<0.12) continue;
+      const rad=(7+Math.min(9,(rg.score||0)/7))*(0.7+0.3*p.c);
+      const dRing=Math.hypot(x-p.x, y-p.y), dLbl=Math.hypot(x-p.x, y-(p.y-rad-10));
+      const d=Math.min(dRing, dLbl*1.4);
+      if(d<rad+12 && d<bestD){ best=rg; bestD=d; } }
+    return best;
+  }
+  function jumpToRegion(key){
+    const card=document.querySelector('#region-board .rc[data-region="'+(window.CSS&&CSS.escape?CSS.escape(key):key)+'"]');
+    if(!card) return;
+    const fold=card.closest('.card.folded'); if(fold){ const t=fold.querySelector(':scope > .fold-head-syn'); if(t) t.click(); }
+    card.scrollIntoView({behavior: reduced?'auto':'smooth', block:'center'});
+    card.classList.remove('rc-flash'); void card.offsetWidth; card.classList.add('rc-flash');
+    setTimeout(()=>card.classList.remove('rc-flash'), 1800);
+  }
   function loop(ts){
     raf=null;
     if(hidden || !inView || dragging || reduced) return;
@@ -4468,12 +4487,13 @@ const WarGlobe = (function(){
     view.addEventListener('pointerdown', e=>{
       if(e.target.closest('.warmap-ctrls')) return;
       view.setPointerCapture(e.pointerId); pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
-      dragging=true; lastX=e.clientX; lastY=e.clientY;
+      dragging=true; lastX=e.clientX; lastY=e.clientY; downX=e.clientX; downY=e.clientY; moved=0;
       const hint=document.getElementById('warmap-hint'); if(hint) hint.style.opacity='0';
     });
     view.addEventListener('pointermove', e=>{
       if(!pts.has(e.pointerId)) return;
       pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      moved=Math.max(moved, Math.hypot(e.clientX-downX, e.clientY-downY));
       const arr=[...pts.values()];
       if(arr.length>=2){
         const d=Math.hypot(arr[0].x-arr[1].x, arr[0].y-arr[1].y);
@@ -4485,8 +4505,11 @@ const WarGlobe = (function(){
       }
       draw();
     });
-    function up(e){ pts.delete(e.pointerId); if(pts.size<2) pinchD=0; if(pts.size===0){ dragging=false; kick(); } }
+    function up(e){
+      if(e.type==='pointerup' && pts.size===1 && moved<6){ const rg=hitRegion(e); if(rg) jumpToRegion(rg.key); }
+      pts.delete(e.pointerId); if(pts.size<2) pinchD=0; if(pts.size===0){ dragging=false; kick(); } }
     view.addEventListener('pointerup',up); view.addEventListener('pointercancel',up);
+    view.addEventListener('pointermove', e=>{ if(!pts.size) view.style.cursor = hitRegion(e) ? 'pointer' : ''; });
     view.addEventListener('wheel', e=>{ e.preventDefault(); zoom=Math.max(0.7, Math.min(2.6, zoom*(e.deltaY<0?1.12:1/1.12))); draw(); }, {passive:false});
     const zin=document.getElementById('wm-zin'), zout=document.getElementById('wm-zout'), zres=document.getElementById('wm-zreset');
     if(zin)  zin.onclick =()=>{ zoom=Math.min(2.6, zoom*1.25); draw(); };
@@ -4515,7 +4538,7 @@ function renderWarMap(json){
   const regs=[];
   (json.regions||[]).forEach(r=>{
     const g=WARMAP_REGION_GEO[r.key]; if(!g) return;
-    regs.push({ lon:g[0], lat:g[1], name:g[2], score:Math.round(r.score||0), color:warmapRegionColor(r.level),
+    regs.push({ key:r.key, lon:g[0], lat:g[1], name:g[2], score:Math.round(r.score||0), color:warmapRegionColor(r.level),
                 war:(typeof HOT_WARS!=='undefined' && HOT_WARS[r.key]) ? HOT_WARS[r.key].kind : null });
   });
   const hs=((json.firms && json.firms.conflict_hotspots) || [])
@@ -4937,10 +4960,43 @@ async function fetchFirmsEvents() { /* no-op: 改由 fetchRealPizzaData 從 data
       setTimeout(function(){ f.remove(); }, 2600 + i * 120);
     });
   }
+  // ── 每張卡標出資料多久前更新；超過該卡正常更新間隔就變橘色提醒 ──
+  // 新聞卡看「最新一則」的時間，其他卡看收集時間。門檻依各來源正常頻率設定（小時）。
+  var STALE_H = { 'pizza-card':4, 'region-card':5, 'taiwan-insight-card':36, 'twnews-card':24, 'news-card':8, 'air-card':6 };
+  var NEWS_CARD = { 'twnews-card':1, 'news-card':1 };
+  function agoText(ms, en){
+    var m = Math.max(0, Math.round(ms / 60000));
+    if (en) return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 2880 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago';
+    return m < 1 ? '剛剛' : m < 60 ? m + ' 分鐘前' : m < 2880 ? Math.round(m / 60) + ' 小時前' : Math.round(m / 1440) + ' 天前';
+  }
+  var freshData = null;
+  function fresh(){
+    var d = (typeof OBSERVED_DATA !== 'undefined' && OBSERVED_DATA) || freshData; if (!d) return;
+    var en = !!(window.WarhubI18n && WarhubI18n.language === 'en'), sig = signatures(d), now = Date.now();
+    Object.keys(sig).forEach(function(id){
+      var b = bar(id); if (!b) return;
+      var at = Date.parse(sig[id]); var el = b.querySelector('.px-age');
+      if (!Number.isFinite(at)) { if (el) el.remove(); return; }
+      if (!el) { el = document.createElement('span'); el.className = 'px-age';
+        b.insertBefore(el, b.querySelector('.px-new') || b.querySelector('.px-help')); }
+      var age = now - at, stale = age > STALE_H[id] * 3600000, news = NEWS_CARD[id];
+      var label = news ? (en ? 'latest ' : '最新一則 ') : (en ? 'updated ' : '更新 ');
+      el.textContent = (stale ? '⏳' : '') + label + agoText(age, en);
+      el.classList.toggle('stale', stale);
+      el.title = stale
+        ? (en ? 'Older than usual: normally refreshed within ' + STALE_H[id] + ' h. Numbers may be out of date.'
+              : '比平常久沒更新（平常 ' + STALE_H[id] + ' 小時內會更新），數字可能已經過時')
+        : (en ? 'Data time: ' : '資料時間：') + new Date(at).toLocaleString(en ? 'en-US' : 'zh-TW', { hour12: false });
+    });
+  }
+  document.addEventListener('warhub-language-change', function(){ setTimeout(fresh, 0); });
+  setInterval(fresh, 60000);
+
   var tries = 0;
   (function wait(){
     if (typeof OBSERVED_DATA !== 'undefined' && OBSERVED_DATA && document.querySelector('#region-board .rc')) {
       markNew(OBSERVED_DATA);
+      freshData = OBSERVED_DATA; fresh();
       var board = document.getElementById('region-board');
       if ('IntersectionObserver' in window && board) {
         var io = new IntersectionObserver(function(es){ if (es.some(function(e){ return e.isIntersecting; })) { io.disconnect(); floats(OBSERVED_DATA); } }, { threshold: 0.3 });
@@ -4950,7 +5006,7 @@ async function fetchFirmsEvents() { /* no-op: 改由 fetchRealPizzaData 從 data
   })();
 })();
 </script>
-<link rel="stylesheet" href="/theme-8bit.css?v=20261202c">
+<link rel="stylesheet" href="/theme-8bit.css?v=20261202d">
 </body>
 </html>
 
