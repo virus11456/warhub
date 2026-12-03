@@ -415,3 +415,5 @@ body.theme-8bit #news-updated, body.theme-8bit #twnews-updated { display:none; }
 @media (max-width:1100px) {
   body.theme-8bit .warmap-hint { top:auto !important; bottom:8px; max-width:calc(100% - 70px); font-size:11px !important; line-height:1.4; }
 }
+/* 頁尾：手機與平板讓「後端資料時間」換行顯示，不被截掉 */
+body.theme-8bit footer .footer-meta { white-space:normal; overflow:visible; text-overflow:clip; line-height:1.7; overflow-wrap:anywhere; }

@@ -1271,7 +1271,7 @@
 
 </style>
 <link rel="stylesheet" href="/i18n.css?v=20260916b">
-<script src="/i18n.js?v=20261202d" defer></script>
+<script src="/i18n.js?v=20261203a" defer></script>
 <script src="/cross-context.js"></script>
 <script src="/three-scenes.js?v=20261203a" defer></script>
 <script src="/kalshi-markets.js?v=20260923a" defer></script>
@@ -1608,7 +1608,7 @@
     </div>
     <div id="pla-wrap" class="pla-wrap" style="display:none">
       <div class="pla-summary"><div class="pla-hd">官方共機日報</div><div id="pla-latest"></div><div class="observation-caption">架次，非不同飛機數</div></div>
-      <div class="pla-chart-panel"><div class="pla-chart-heading">近 30 天已收錄日報</div><div class="fh-chart"><svg id="pla-svg" viewBox="0 0 720 170" preserveAspectRatio="xMidYMid meet"></svg></div><details class="reading-details"><summary>統計時間與圖例</summary><div id="pla-note" class="pla-legend"></div><div class="pla-legend" id="pla-legend"></div></details></div>
+      <div class="pla-chart-panel"><div class="pla-chart-heading">近 30 天已收錄日報</div><div class="fh-chart"><svg id="pla-svg" viewBox="0 0 720 170" preserveAspectRatio="xMidYMid meet"></svg></div><div class="chart-scroll-hint">最右邊是最新一天；左右滑動可看更早的日子。</div><details class="reading-details"><summary>統計時間與圖例</summary><div id="pla-note" class="pla-legend"></div><div class="pla-legend" id="pla-legend"></div></details></div>
     </div>
     <div id="twnews-list" class="clamp-list">
       <div style="padding:1rem;text-align:center;font-family:'Share Tech Mono',monospace;font-size:.7rem;color:var(--text-dim)">⏳ 連接台海新聞流…</div>
@@ -4542,6 +4542,24 @@ const WarGlobe = (function(){
   return { init, setData };
 })();
 
+// 手機／平板上可橫向捲動的走勢圖：預設捲到最右邊（最新的日子），使用者自己捲過就不再動
+(function(){
+  function toEnd(c){ if(c.dataset.touched || c.scrollWidth <= c.clientWidth) return; c.scrollLeft = c.scrollWidth; }
+  function setup(){
+    document.querySelectorAll('.fh-chart').forEach(function(c){
+      var svg=c.querySelector('svg'); if(!svg || c.dataset.toEnd) return; c.dataset.toEnd='1';
+      var mark=function(){ c.dataset.touched='1'; };
+      c.addEventListener('pointerdown', mark, {passive:true});
+      c.addEventListener('wheel', mark, {passive:true});
+      c.addEventListener('keydown', mark);
+      new MutationObserver(function(){ requestAnimationFrame(function(){ toEnd(c); }); }).observe(svg, {childList:true});
+      if('ResizeObserver' in window) new ResizeObserver(function(){ toEnd(c); }).observe(c);
+      toEnd(c);
+    });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', setup); else setup();
+})();
+
 function renderWarMap(json){
   window.__wmLastJson=json;
   const regs=[];
@@ -5015,7 +5033,7 @@ async function fetchFirmsEvents() { /* no-op: 改由 fetchRealPizzaData 從 data
   })();
 })();
 </script>
-<link rel="stylesheet" href="/theme-8bit.css?v=20261202e">
+<link rel="stylesheet" href="/theme-8bit.css?v=20261203a">
 </body>
 </html>
 
