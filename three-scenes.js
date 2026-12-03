@@ -1,9 +1,12 @@
 /* three.js scenes: voxel globe body and the Pentagon-area open-shop schematic.
-   three.js loads lazily from jsDelivr only when a scene is about to be shown; without WebGL
+   three.js (self-hosted under /vendor, jsDelivr as fallback) loads lazily only when a scene is about to be shown; without WebGL
    (or if the download fails) the page keeps its 2D canvas globe and the text counts. */
 (() => {
   'use strict';
-  const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
+  // Served from this site (vendor/, same version, MIT licence alongside); the CDN copy is
+  // only a fallback if the local file cannot be loaded.
+  const THREE_URL = '/vendor/three-0.160.0/three.module.min.js';
+  const THREE_CDN = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
   let threePromise = null;
   function webglOK() {
     try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); }
@@ -11,7 +14,7 @@
   }
   function load() {
     if (!webglOK()) return Promise.reject(new Error('no webgl'));
-    threePromise = threePromise || import(THREE_URL);
+    threePromise = threePromise || import(THREE_URL).catch(() => import(THREE_CDN));
     return threePromise;
   }
 
