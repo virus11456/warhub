@@ -5,5 +5,16 @@
       "destination": "https://query1.finance.yahoo.com/v8/finance/chart/:symbol"
     }
   ],
-  "ignoreCommand": "node vercel-ignore-build.cjs"
+  "ignoreCommand": "node vercel-ignore-build.cjs",
+  "headers": [
+    {
+      "source": "/vendor/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ]
 }

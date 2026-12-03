@@ -1273,7 +1273,7 @@
 <link rel="stylesheet" href="/i18n.css?v=20260916b">
 <script src="/i18n.js?v=20261202d" defer></script>
 <script src="/cross-context.js"></script>
-<script src="/three-scenes.js?v=20261202a" defer></script>
+<script src="/three-scenes.js?v=20261203a" defer></script>
 <script src="/kalshi-markets.js?v=20260923a" defer></script>
 <link rel="stylesheet" href="/kalshi-markets.css?v=20260923a">
 
@@ -3146,7 +3146,7 @@ function renderHeroBoard(regions) {
     </div>`;
   rank.innerHTML = rows.map(({ r, o }) => {
     const s = style(r), v = Math.round(o.score);
-    return `<a class="hb-row" href="#region-board" style="--c:${s.color}"><span>${r.flag} ${escapeHtml(r.name)}${hotWarTag(r, true)}</span><div class="hp sm"><i style="--w:${v}%"></i></div><b>${v}</b><span class="lv">${s.zh}</span></a>`;
+    return `<a class="hb-row" href="#region-board" data-region="${escapeHtml(r.key)}" style="--c:${s.color}"><span>${r.flag} ${escapeHtml(r.name)}${hotWarTag(r, true)}</span><div class="hp sm"><i style="--w:${v}%"></i></div><b>${v}</b><span class="lv">${s.zh}</span></a>`;
   }).join('');
   const missing = (regions || []).length - rows.length;
   const kinds = new Set(rows.map(({ r }) => HOT_WARS[r.key]?.kind || (warOddsTag(r) ? 'odds' : '')).filter(Boolean));
@@ -4466,6 +4466,7 @@ const WarGlobe = (function(){
       if(d<rad+12 && d<bestD){ best=rg; bestD=d; } }
     return best;
   }
+  window.warhubJumpToRegion = function(key){ jumpToRegion(key); };
   function jumpToRegion(key){
     const card=document.querySelector('#region-board .rc[data-region="'+(window.CSS&&CSS.escape?CSS.escape(key):key)+'"]');
     if(!card) return;
@@ -4529,6 +4530,14 @@ const WarGlobe = (function(){
     if('ResizeObserver' in window){ new ResizeObserver(resize).observe(view); }
     resize(); initEvents(); kick();
   }
+  // 地區排行點一列 → 直接跳到該地區卡片（跟點地球一樣）
+  document.addEventListener('click', e=>{
+    const a=e.target.closest && e.target.closest('a.hb-row[data-region]');
+    if(!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+    if(!document.querySelector('#region-board .rc[data-region="'+(window.CSS&&CSS.escape?CSS.escape(a.dataset.region):a.dataset.region)+'"]')) return;
+    e.preventDefault(); jumpToRegion(a.dataset.region);
+    try{ history.replaceState(null,'','#region-board'); }catch(_){}
+  });
   function setData(regs, hs){ regions=regs||[]; hotspots=hs||[]; if(gl3d) gl3d.setMarkers(regions, hotspots); draw(); kick(); }
   return { init, setData };
 })();
