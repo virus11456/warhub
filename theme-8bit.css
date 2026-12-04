@@ -417,3 +417,5 @@ body.theme-8bit #news-updated, body.theme-8bit #twnews-updated { display:none; }
 }
 /* 頁尾：手機與平板讓「後端資料時間」換行顯示，不被截掉 */
 body.theme-8bit footer .footer-meta { white-space:normal; overflow:visible; text-overflow:clip; line-height:1.7; overflow-wrap:anywhere; }
+/* 披薩即時人流來源異常：橘色提示，不用紅色以免誤當成人流爆量 */
+body.theme-8bit .card .pizza-radar-summary.warn::before { background:#f0a040; }

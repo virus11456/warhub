@@ -79,3 +79,40 @@ class MainTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class PizzaSourceTests(unittest.TestCase):
+    def test_alert_new_issue_once_then_every_12_hours(self):
+        issue = {'kind': 'error', 'since': ago(hours=5), 'detail': 'empty', 'errors_in_row': 2}
+        alert, key = wd.pizza_decide(NOW, issue, {})
+        self.assertTrue(alert)
+        self.assertFalse(wd.pizza_decide(NOW, issue, {'pizza_alert_key': key, 'pizza_alert_at': ago(hours=2)})[0])
+        self.assertTrue(wd.pizza_decide(NOW, issue, {'pizza_alert_key': key, 'pizza_alert_at': ago(hours=13)})[0])
+        self.assertTrue(wd.pizza_decide(NOW, {'kind': 'stale', 'since': ago(hours=27)},
+                                        {'pizza_alert_key': key, 'pizza_alert_at': ago(hours=1)})[0])   # new kind: at once
+        self.assertEqual(wd.pizza_decide(NOW, None, {'pizza_alert_key': key}), (False, None))
+
+    def test_message_is_plain_and_has_no_secrets(self):
+        text = wd.pizza_text({'kind': 'error', 'errors_in_row': 3, 'detail': 'empty'})
+        self.assertIn('3 次', text); self.assertIn('last_log', text)
+
+    def test_check_sends_alerts_and_credit_warning_once_per_month(self):
+        sent = []
+        snap = {'pizza_summary': {'source_issue': {'kind': 'stale', 'since': ago(hours=30)}}}
+        state = {}
+        with patch.object(wd, '_send', lambda t: sent.append(t) or True), \
+                patch.object(wd, 'apify_usage', lambda token: (4.2, 5.0)), patch.dict('os.environ', {'APIFY_TOKEN': 'x'}):
+            self.assertTrue(wd.check_pizza(NOW, snap, state))
+            self.assertEqual(len(sent), 2)                                   # pizza issue + credit at 84%
+            self.assertEqual(state['apify_usage']['used_usd'], 4.2)
+            later = NOW + timedelta(hours=21)
+            wd.check_pizza(later, {}, state)                                 # issue gone, credit checked again
+            self.assertEqual(len(sent), 2)                                   # no repeat warning this month
+            self.assertNotIn('pizza_alert_key', state)
+
+    def test_unreadable_usage_is_not_a_warning(self):
+        sent = []
+        with patch.object(wd, '_send', lambda t: sent.append(t) or True), \
+                patch.object(wd, 'apify_usage', lambda token: None), patch.dict('os.environ', {'APIFY_TOKEN': 'x'}):
+            wd.check_pizza(NOW, {}, {})
+        self.assertEqual(sent, [])

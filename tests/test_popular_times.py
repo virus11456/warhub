@@ -263,3 +263,60 @@ class QuickUpdateTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class SourceHealthTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        p = patch.dict('os.environ', {'APIFY_TOKEN': 'apify_api_SECRET'}); p.start(); self.addCleanup(p.stop)
+
+    async def test_failed_runs_are_counted_and_use_up_the_slot(self):
+        seen = []
+        def slot(now, last):
+            seen.append(last); return (True, 'slot')
+        with patch.object(f, 'apify_slot', slot), self.assertLogs('warhub', 'WARNING'):
+            r1 = await f.fetch_popular_times(Session(body=[]), {})
+            r2 = await f.fetch_popular_times(Session(body=[]), {'popular_times': r1})
+        self.assertEqual((r1['errors_in_row'], r2['errors_in_row']), (1, 2))
+        self.assertEqual(r2['first_error_at'], r1['first_error_at'])             # the outage start is kept
+        self.assertEqual(seen[1].isoformat(), r1['attempted_at'])                 # a failed attempt counts for spacing
+        self.assertEqual(r2['usage']['runs'], 2)
+        good = [{'placeId': pid, 'popularTimesHistogram': {'Mo': [{'hour': 12, 'occupancyPercent': 30}]}}
+                for pid, v in vh.load()['venues'].items() for pid in [v['place_id']] if v.get('kind') == 'pizza']
+        with patch.object(f, 'apify_slot', slot):
+            r3 = await f.fetch_popular_times(Session(body=good), {'popular_times': r2})
+        self.assertEqual(r3['errors_in_row'], 0)
+        self.assertNotIn('error', r3); self.assertNotIn('first_error_at', r3)
+
+    def test_source_issue_rules(self):
+        now = datetime(2026, 12, 4, 23, 30, tzinfo=timezone.utc)
+        ok = (now - timedelta(hours=2)).isoformat()
+        self.assertIsNone(f.pizza_source_issue({'fetched_at': ok}, now))
+        self.assertIsNone(f.pizza_source_issue({'fetched_at': ok, 'error': 'empty', 'errors_in_row': 1}, now))  # one hiccup
+        issue = f.pizza_source_issue({'fetched_at': ok, 'error': 'empty', 'errors_in_row': 2, 'first_error_at': ok}, now)
+        self.assertEqual((issue['kind'], issue['detail'], issue['since']), ('error', 'empty', ok))
+        old = (now - timedelta(hours=27)).isoformat()
+        self.assertEqual(f.pizza_source_issue({'fetched_at': old}, now)['kind'], 'stale')
+        self.assertEqual(f.pizza_source_issue({'skipped': 'monthly_cap', 'fetched_at': ok}, now), {'kind': 'monthly_cap'})
+        self.assertIsNone(f.pizza_source_issue({}, now))                          # never ran: unknown, not a fault
+
+
+class QuickUpdateFailureTests(unittest.IsolatedAsyncioTestCase):
+    async def test_failed_run_is_saved_and_flagged(self):
+        import tempfile, json
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'data.json'
+            prev_pt = {'fetched_at': (datetime.now(timezone.utc) - timedelta(hours=30)).isoformat(), 'entries': {},
+                       'error': 'empty', 'errors_in_row': 1, 'first_error_at': '2026-12-04T23:00:00+00:00',
+                       'attempted_at': '2026-12-04T23:00:00+00:00'}
+            path.write_text(json.dumps({'updated_at': '2026-12-05T00:00:00+00:00', 'pizza': [], 'popular_times': prev_pt}))
+            async def failing(session, previous):
+                return {**previous['popular_times'], 'attempted_at': datetime.now(timezone.utc).isoformat(),
+                        'error': 'empty', 'errors_in_row': 2, 'usage': {'runs': 5}}
+            async def no_feed(session): return {}
+            with patch.object(f, 'DATA_FILE', path), patch.object(f, 'fetch_popular_times', failing), \
+                    patch.object(f, 'fetch_pizza_feed', no_feed), patch.dict('os.environ', {'WARHUB_NO_NOTIFY': '1'}):
+                self.assertTrue(await f.pizza_quick_update())
+            after = json.loads(path.read_text())
+            self.assertEqual((after['popular_times']['errors_in_row'], after['popular_times']['usage']['runs']), (2, 5))
+            self.assertEqual(after['pizza_summary']['source_issue']['kind'], 'error')
+            self.assertEqual(after['pizza_summary']['source_issue']['since'], '2026-12-04T23:00:00+00:00')

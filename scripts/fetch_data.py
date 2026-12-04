@@ -1948,14 +1948,20 @@ async def fetch_popular_times(session: aiohttp.ClientSession, previous: dict) ->
     month = now.strftime("%Y-%m")
     if usage.get("month") != month or usage.get("actor") != APIFY_ACTOR:
         usage = {"month": month, "runs": 0, "actor": APIFY_ACTOR}
-    reuse = {"entries": prev.get("entries") or {}, "usage": usage, "fetched_at": prev.get("fetched_at")}
+    reuse = {"entries": prev.get("entries") or {}, "usage": usage, "fetched_at": prev.get("fetched_at"),
+             **{k: prev[k] for k in ("attempted_at", "error", "errors_in_row", "first_error_at") if prev.get(k) is not None}}
     token = os.environ.get("APIFY_TOKEN", "").strip()
     if not token:
         return {**reuse, "skipped": "no_token"}
-    try:
-        last = datetime.fromisoformat(str(prev.get("fetched_at")).replace("Z", "+00:00"))
-    except ValueError:
-        last = None
+    tried = []
+    for key in ("fetched_at", "attempted_at"):   # a failed paid attempt also uses up its slot
+        try:
+            t = datetime.fromisoformat(str(prev.get(key)).replace("Z", "+00:00"))
+            if t.tzinfo:
+                tried.append(t)
+        except ValueError:
+            pass
+    last = max(tried) if tried else None
     hours_store = load_hours()
     due, window = apify_slot(now, last)
     reuse["window"] = window
@@ -1973,6 +1979,11 @@ async def fetch_popular_times(session: aiohttp.ClientSession, previous: dict) ->
     body = {"placeIds": list(names), "scrapePlaceDetailPage": True, "maxReviews": 0, "maxImages": 0,
             "language": "en"}
     usage["runs"] = usage.get("runs", 0) + 1   # counted before the call: a timed-out run may still be billed
+    reuse["attempted_at"] = now.isoformat()
+
+    def failed(code):
+        return {**reuse, "usage": usage, "error": code, "errors_in_row": int(prev.get("errors_in_row") or 0) + 1,
+                "first_error_at": prev.get("first_error_at") or now.isoformat()}
     try:
         async with session.post(f"https://api.apify.com/v2/acts/{APIFY_ACTOR}/run-sync-get-dataset-items?timeout=150",
                                 json=body, headers={"Authorization": f"Bearer {token}"},
@@ -1980,15 +1991,15 @@ async def fetch_popular_times(session: aiohttp.ClientSession, previous: dict) ->
             if resp.status not in (200, 201):
                 detail = (await resp.text())[:200].replace(token, "***")
                 log.warning(f"Apify popular times HTTP {resp.status}: {detail}")
-                return {**reuse, "usage": usage, "error": f"http_{resp.status}"}
+                return failed(f"http_{resp.status}")
             items = await resp.json(content_type=None)
     except Exception as e:
         log.warning(f"Apify popular times failed: {type(e).__name__}")
-        return {**reuse, "usage": usage, "error": type(e).__name__}
+        return failed(type(e).__name__)
     items = [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
     if not items:
         log.warning(f"Apify popular times: HTTP 200 but no items ({window}, run {usage['runs']} of {month})")
-        return {**reuse, "usage": usage, "error": "empty"}
+        return failed("empty")
     if refresh_hours:
         try:
             save_hours(apply_apify_hours(hours_store, items, names, now))
@@ -1999,11 +2010,35 @@ async def fetch_popular_times(session: aiohttp.ClientSession, previous: dict) ->
     entries = apify_entries(items, names, now, stored)
     if not entries:
         log.warning(f"Apify popular times: {len(items)} items but none matched a stored place ID")
-        return {**reuse, "usage": usage, "error": "unmatched"}
+        return failed("unmatched")
     live = sum(e["live"] is not None for e in entries.values())
     log.info(f"Apify popular times ({window}): {len(entries)}/{len(names)} venues, {live} live, run {usage['runs']} of {month}")
-    return {"entries": entries, "usage": usage, "fetched_at": now.isoformat(), "window": window,
+    return {"entries": entries, "usage": usage, "fetched_at": now.isoformat(), "attempted_at": now.isoformat(),
+            "window": window, "errors_in_row": 0,
             **({"hours_refreshed": True} if refresh_hours else {})}
+
+
+PIZZA_SOURCE_STALE = timedelta(hours=26)   # four evening slots a day: a whole day without a good run is a fault
+
+
+def pizza_source_issue(popular: dict, now: datetime) -> dict | None:
+    """Why the live pizza source is not delivering, or None. 'error' needs two failed paid runs in a row
+    (one can be a passing hiccup); 'stale' is no good run for PIZZA_SOURCE_STALE; 'monthly_cap' and 'no_token'
+    are configuration limits. Shown on the pizza card and sent to the owner by collection_watchdog."""
+    popular = popular or {}
+    if popular.get("skipped") in ("monthly_cap", "no_token"):
+        return {"kind": popular["skipped"]}
+    if popular.get("error") and int(popular.get("errors_in_row") or 0) >= 2:
+        return {"kind": "error", "detail": str(popular["error"])[:40], "since": popular.get("first_error_at"),
+                "errors_in_row": int(popular["errors_in_row"])}
+    try:
+        ok = datetime.fromisoformat(str(popular.get("fetched_at")).replace("Z", "+00:00"))
+        ok = ok if ok.tzinfo else None
+    except ValueError:
+        ok = None
+    if ok is not None and now - ok >= PIZZA_SOURCE_STALE:
+        return {"kind": "stale", "since": ok.isoformat()}
+    return None
 
 
 async def fetch_pizza(session: aiohttp.ClientSession, previous_shops, popular=None) -> dict:
@@ -2040,6 +2075,10 @@ async def fetch_pizza(session: aiohttp.ClientSession, previous_shops, popular=No
         summary["messages"] = messages
     summary["feed_live"] = sum(s["data_source"] == "feed" for s in shops)
     summary["apify_live"] = sum(s["data_source"] == "apify" for s in shops)
+    issue = pizza_source_issue(popular, now)
+    if issue:
+        summary["source_issue"] = issue
+        log.warning(f"Pizza live source issue: {issue}")
     log.info(f"Pizza: state={summary['state']} live={summary['live_count']}/{summary['total']} "
              f"(feed {summary['feed_live']}) ready={len(ready)} feed_shops={len(feed)} "
              f"level={summary['level']} index={summary['index']}")
@@ -2675,9 +2714,14 @@ async def pizza_quick_update() -> bool:
         return False
     async with aiohttp.ClientSession() as session:
         popular = await fetch_popular_times(session, previous)
-        if popular.get("skipped") or popular.get("error") or popular.get("fetched_at") == (previous.get("popular_times") or {}).get("fetched_at"):
-            log.info(f"pizza quick update: no new Apify run ({popular.get('skipped') or popular.get('error')})")
+        before = previous.get("popular_times") or {}
+        if popular.get("skipped") or (popular.get("fetched_at") == before.get("fetched_at")
+                                      and popular.get("attempted_at") == before.get("attempted_at")):
+            log.info(f"pizza quick update: no new Apify run ({popular.get('skipped')})")
             return False
+        if popular.get("error"):
+            # Save the failed attempt (error count, usage) so the fault is visible and the budget stays honest.
+            log.warning(f"pizza quick update: Apify run failed ({popular['error']}, {popular.get('errors_in_row')} in a row)")
         pizza = await fetch_pizza(session, previous.get("pizza"), popular)
         bars = await fetch_bars(session, popular)
     now = datetime.now(timezone.utc)

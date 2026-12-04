@@ -94,3 +94,11 @@ research/pizza-reviews.json 保存版本化重大行動定義與逐事件審核�
 - 營業時間：compass `openingHours` 為 `[{day, hours: '11 AM to 10 PM'}]`，`apply_apify_hours` 先轉成星期名對照，`parse_range` 接受 `to` 作為區間分隔；仍約每月寫回一次，只更新披薩店。
 - 診斷：`apify-probe.yml` 新增 `last_log`（`apify_probe.py --last-log`）只讀該 actor 最近一次 run 的狀態、輸入、費用與 log 尾段，不新開 run、不花錢。
 - 驗證：tests/test_popular_times.py（時段、跨午夜直方圖、空結果／對不上、換 actor 重新計數、compass 營業時間）。
+
+2026-12-04 披薩即時來源健康檢查（使用者要求「避免以後一樣問題」）：
+- `fetch_popular_times` 每次付費嘗試都記 `attempted_at`；失敗（http_*／例外／empty／unmatched）記 `error`、`errors_in_row`（連續次數）、`first_error_at`（這次中斷開始時間），成功時 `errors_in_row=0` 並清除錯誤欄位。`apify_slot` 以 fetched_at 與 attempted_at 較晚者判斷，失敗也用掉該時段，不在同一時段重複付費。
+- `pizza_quick_update` 遇到失敗也寫回 data.json（popular_times 的次數與錯誤、重建的 pizza_summary），讓次數上限與錯誤紀錄都保存；只有 skipped 或完全沒有新嘗試才不寫。
+- `fetch_data.pizza_source_issue` → `pizza_summary.source_issue`：連續 2 次失敗（kind=error，含 detail／since）、超過 26 小時沒有成功（stale）、monthly_cap、no_token。一次失敗不算（可能只是暫時）。從未跑過不算故障。
+- 前台披薩卡有 source_issue 時顯示橘色「即時人流來源暫時異常，目前沒有即時數字」與開始時間（台灣時間），說明灰色長條是平常人潮；不顯示假數字。
+- `scripts/collection_watchdog.py`（pizza-live 每輪執行）`check_pizza`：source_issue 出現時以 Telegram 私訊站長，新種類或新開始時間立刻送，同一問題每 12 小時最多一次；問題消失就清除。約每 20 小時讀一次 Apify `GET /v2/users/me/limits`（唯讀、不花錢）存到 data/watchdog.json `apify_usage`，本月用量 ≥80% 時每月提醒一次。讀不到用量不算警告。`WARHUB_NO_NOTIFY` 關閉訊息。
+- 驗證：tests/test_popular_times.py（失敗計數與時段、source_issue 規則、快速更新保存失敗）、tests/test_collection_watchdog.py（提醒頻率、用量提醒每月一次、讀不到不警告）。
