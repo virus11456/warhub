@@ -14,6 +14,10 @@ on:
         description: '印出第一家店的完整熱門時段欄位'
         type: boolean
         default: false
+      last_log:
+        description: '只讀這個爬蟲在 Apify 上最近一次執行的狀態與紀錄（不新開執行、不花錢）'
+        type: boolean
+        default: false
       hours:
         description: '同時抓店家詳細資料，印出營業時間欄位並和已存的 SerpApi 營業時間對照'
         type: boolean
@@ -34,4 +38,4 @@ jobs:
       - name: Probe (read-only)
         env:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
-        run: python scripts/apify_probe.py "${{ inputs.actor }}" ${{ inputs.raw && '--raw' || '' }} ${{ inputs.hours && '--hours' || '' }}
+        run: python scripts/apify_probe.py "${{ inputs.actor }}" ${{ inputs.raw && '--raw' || '' }} ${{ inputs.hours && '--hours' || '' }} ${{ inputs.last_log && '--last-log' || '' }}
