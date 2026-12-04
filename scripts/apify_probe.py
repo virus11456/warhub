@@ -25,7 +25,7 @@ ACTORS = {
                 lambda ids: {"placeIds": ids, "scrapePlaceDetailPage": True, "maxReviews": 0, "maxImages": 0,
                              "language": "en"}),
 }
-LIVE_KEYS = ("live", "current", "now")
+LIVE_KEYS = ("livepercent", "livetext", "live_", "current", "now")  # not "live": it matches "deLIVEry"
 
 
 def venues():
@@ -40,6 +40,31 @@ def run(actor, payload, token, timeout):
                                  headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout + 30) as resp:
         return json.loads(resp.read())
+
+
+def last_run(actor, token, lines):
+    """Print the account's most recent run of this actor (status, message, input, log tail). Starts no run, costs nothing."""
+    def get(path, raw=False):
+        req = urllib.request.Request(f"https://api.apify.com/v2/{path}", headers={"Authorization": f"Bearer {token}"})
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            body = resp.read().decode(errors="replace")
+        return body if raw else json.loads(body)
+    run_ = get(f"acts/{actor}/runs/last").get("data") or {}
+    print("LAST RUN", json.dumps({k: run_.get(k) for k in ("id", "status", "statusMessage", "startedAt", "finishedAt",
+                                                           "buildNumber", "exitCode")}, ensure_ascii=False))
+    print("STATS", json.dumps({k: (run_.get("stats") or {}).get(k) for k in ("runTimeSecs", "computeUnits")}),
+          "USAGE_USD", run_.get("usageTotalUsd"))
+    store = run_.get("defaultKeyValueStoreId")
+    if store:
+        try:
+            print("INPUT", get(f"key-value-stores/{store}/records/INPUT", raw=True)[:800].replace(token, "***"))
+        except urllib.error.HTTPError as e:
+            print("INPUT unavailable", e.code)
+    if run_.get("id"):
+        log = get(f"actor-runs/{run_['id']}/log", raw=True).replace(token, "***").splitlines()
+        print(f"LOG (last {lines} of {len(log)} lines)")
+        for line in log[-lines:]:
+            print("   ", line[:300])
 
 
 def popular_fields(item, prefix=""):
@@ -81,12 +106,20 @@ def main():
     ap.add_argument("--raw", action="store_true", help="also print the first item's popular-times fields in full")
     ap.add_argument("--hours", action="store_true", help="request place details and print opening-hours fields "
                     "next to the hours stored from SerpApi (data/venue_hours.json)")
+    ap.add_argument("--last-log", action="store_true", help="only print the most recent run of this actor "
+                    "(status, input, log tail); starts no new run")
     args = ap.parse_args()
     token = os.environ.get("APIFY_TOKEN", "").strip()
     if not token:
         sys.exit("APIFY_TOKEN is not set (GitHub → Settings → Secrets and variables → Actions)")
     places = venues()
     actor, build = ACTORS[args.actor]
+    if args.last_log:
+        try:
+            last_run(actor, token, 120)
+        except urllib.error.HTTPError as e:
+            sys.exit(f"HTTP {e.code}: {e.read().decode(errors='replace')[:300].replace(token, '***')}")
+        return
     print(f"actor {actor}: {len(places)} venues")
     payload = build(list(places))
     if args.hours:

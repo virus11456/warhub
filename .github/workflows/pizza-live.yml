@@ -1,7 +1,7 @@
 name: Pizza quick update
 
-# 披薩／酒吧人流快速更新（只跑 Apify 人流，不重跑其他資料）。是否真的付費抓取由 fetch_data.apify_interval
-# 決定：華府 17:00–04:00 約每小時、白天約每 3 小時、全部打烊時約每 2.5 小時；沒抓就不提交。
+# 披薩人流快速更新（只跑 Apify 人流，不重跑其他資料）。是否真的付費抓取由 fetch_data.apify_slot
+# 決定：華府 18、20、22、0 時各一次（compass，只查 6 家披薩店，免費 $5 額度內）；其他時間不送請求、不提交。
 # 觸發：GitHub 排程不可靠，主要由 Update data 結束時以 relay_minutes 啟動「接力」：每 55 分鐘跑一次，
 # 直到下一輪 Update data 開新的接力（同組 cancel-in-progress 取消舊的）。cron 只是備援的單次執行。
 on:

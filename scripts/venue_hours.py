@@ -1,7 +1,8 @@
 """Google Maps opening hours for the Pentagon-area pizza shops and bars.
 
-Since 2026-12-01 the hours come from the same Apify run that reads popular times (place details are
-requested about once a month, see fetch_data.fetch_popular_times); SerpApi is no longer used.
+Since 2026-12-01 the hours come from the same Apify run that reads popular times (saved about once a
+month, see fetch_data.fetch_popular_times); SerpApi is no longer used. Since 2026-12-04 that run (compass
+actor) covers only the 6 pizza shops, so the 4 bars keep their last stored hours.
 The page decides "open now" from these hours in Washington time, and the collector skips the paid
 Apify run while every venue is closed.
 
@@ -33,7 +34,7 @@ def parse_range(text):
         return [[0, 1440]]
     ranges = []
     for part in t.split(","):
-        ends = re.split(r"\s*[–—-]\s*", part.strip())
+        ends = re.split(r"\s*(?:[–—-]|\bto\b)\s*", part.strip())
         if len(ends) != 2:
             return None
         a, b = _TIME.fullmatch(ends[0].strip()), _TIME.fullmatch(ends[1].strip())
@@ -104,8 +105,8 @@ def all_closed(store, when):
 
 
 def apply_apify_hours(store, items, names_by_place_id, now):
-    """Update stored hours from Apify place details (openingHours {'Monday': '10 AM–12 AM', …},
-    permanentlyClosed, temporarilyClosed). A venue Apify did not return, or whose hours cannot be read,
+    """Update stored hours from Apify place details (openingHours {'Monday': '10 AM–12 AM', …} or compass
+    [{'day': 'Monday', 'hours': '11 AM to 10 PM'}, …], permanentlyClosed, temporarilyClosed). A venue Apify did not return, or whose hours cannot be read,
     keeps its previous hours and gets an error note; nothing is guessed."""
     venues = store.setdefault("venues", {})
     errors, seen = {}, set()
@@ -121,6 +122,8 @@ def apply_apify_hours(store, items, names_by_place_id, now):
             entry.update(permanently_closed=True, hours={str(d): [] for d in range(7)}, raw={})
         else:
             rows = item.get("openingHours")
+            if isinstance(rows, list) and rows and all(isinstance(r, dict) and "day" in r for r in rows):
+                rows = {str(r.get("day")): r.get("hours") for r in rows}
             hours = parse_hours({str(k).lower(): v for k, v in rows.items()} if isinstance(rows, dict) else rows)
             if hours is None:
                 errors[name] = "opening hours missing or unreadable"

@@ -85,3 +85,12 @@ research/pizza-reviews.json 保存版本化重大行動定義與逐事件審核�
 2026-12-01 披薩今日走勢（使用者選的優化）：前台 `pizzaHourlyChart` 以「店家日」畫圖：華府 06:00 到隔天 04:59 算同一天（`shopDayParts`，SHOP_DAY_START＝5），跨午夜的晚間讀數連成一張圖，午夜後的小時畫在 24–28、標示 0–4；平常值午夜後取隔天那一列（Google 常只給 6–23 點，缺就不畫）。圖下加一行「今天 N 次實測 · 最高 X%（HH:00，平常 Y%）」。讀數來自既有 hourly_24h（每次付費抓取一筆，晚間約每小時），不增加抓取。驗證：tests/test_frontend.cjs。
 
 2026-12-02 披薩卡文案：有即時值的店全部偏冷清時標題寫「比平常冷清」而非「正常」；摘要依狀態寫「比平常冷清／沒有比平常忙（N 家偏冷清）／都在平常範圍內」；異常指數缺值時說明「要 2 家以上有即時值才算（目前 N 家）」。「什麼是披薩指數」第一次展開、之後預設收合（localStorage pz-explain-seen）。
+
+2026-12-04 改用 compass（使用者選「改用 compass、維持免費」）：scraperlink 對免費帳號另有每月上限，2026-12-01 約第 8 次後每次 run 都 SUCCEEDED 但 log 為 `Free monthly limit reached.`、回傳 0 筆，舊程式當成正常而無即時值約兩天半。現況：
+- `APIFY_ACTOR = compass~crawler-google-places`，輸入 `{placeIds, scrapePlaceDetailPage: true, maxReviews: 0, maxImages: 0, language: "en"}`，只查 data/venue_hours.json 中 kind=pizza 的 6 家（實測 10 家 $0.0602，6 家約 $0.036）；4 家酒吧不再查即時人流，前台依營業時間顯示「暫無即時人流」，且因 besttime_venues.json 沒有酒吧 venue_id，不會改走 BestTime 扣點。
+- 付費時段 `apify_slot`：華府 18、20、22、0 時各一次（`APIFY_SLOTS_ET`，同時段 90 分鐘內不重跑），其他時間 `skipped=off_slot`／`slot_done` 不送請求；`APIFY_MONTHLY_RUNS=120`（約 $4.3，免費 $5 內）；`usage` 帶 `actor`，換 actor 時計數重新開始。白天沒有即時值是預期，不是故障。
+- HTTP 200 但沒有 item → `error: "empty"`（警告 log）；有 item 但 place_id 對不上 → `error: "unmatched"`；兩者都沿用上一份、即時值照 90 分鐘過期，不當正常讀數。
+- `pizza_traffic.compass_week`：`popularTimesHistogram {'Su': [{hour, occupancyPercent}], …}` → usual_week；列表在 23 之後出現的 0–2 時屬於隔天，放到隔天那一列；沒列的小時保持 None，0 保持 0。即時值仍是 `popularTimesLivePercent`／`popularTimesLiveText`。
+- 營業時間：compass `openingHours` 為 `[{day, hours: '11 AM to 10 PM'}]`，`apply_apify_hours` 先轉成星期名對照，`parse_range` 接受 `to` 作為區間分隔；仍約每月寫回一次，只更新披薩店。
+- 診斷：`apify-probe.yml` 新增 `last_log`（`apify_probe.py --last-log`）只讀該 actor 最近一次 run 的狀態、輸入、費用與 log 尾段，不新開 run、不花錢。
+- 驗證：tests/test_popular_times.py（時段、跨午夜直方圖、空結果／對不上、換 actor 重新計數、compass 營業時間）。

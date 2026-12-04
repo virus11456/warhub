@@ -1271,7 +1271,7 @@
 
 </style>
 <link rel="stylesheet" href="/i18n.css?v=20260916b">
-<script src="/i18n.js?v=20261203a" defer></script>
+<script src="/i18n.js?v=20261204a" defer></script>
 <script src="/cross-context.js"></script>
 <script src="/three-scenes.js?v=20261203a" defer></script>
 <script src="/kalshi-markets.js?v=20260923a" defer></script>
@@ -2292,6 +2292,16 @@ function hoursLabel(hours, now = new Date()) {
   return { open: false, text: '已打烊' };
 }
 
+// 披薩即時人流的付費查詢時段（華府 18、20、22、0 時，見 fetch_data.APIFY_SLOTS_ET）→ 下一次的台灣時間
+function nextPizzaSlotTw(now = Date.now()) {
+  const SLOTS = [18, 20, 22, 0];
+  let t = Math.ceil(now / 3600000) * 3600000;
+  for (let i = 0; i < 25; i++, t += 3600000) {
+    const h = Number(new Date(t).toLocaleString('en-US', {timeZone: 'America/New_York', hour: 'numeric', hour12: false})) % 24;
+    if (SLOTS.includes(h)) return new Date(t).toLocaleTimeString('zh-TW', {timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hour12: false});
+  }
+  return null;
+}
 function renderPizzaShops(shops, fallbackAt, venueHours) {
   const grid = document.getElementById('pizza-shops-grid');
   if (!grid) return;
@@ -2920,7 +2930,8 @@ function renderPizzaRadar(json) {
   else if (sum.state === 'baseline_only') {
     const usual = usualNowAverage(shops);
     headline = usual ? `華府現在平常的人潮約 ${usual.avg}%（${usual.n} 家平均），目前沒有即時人流` : '目前只有平常人流，沒有即時人流';
-    detail = '灰色長條是各店平常的人潮；沒有即時值不等於店家打烊。';
+    const next = nextPizzaSlotTw();
+    detail = '灰色長條是各店平常的人潮；即時人流每天在華府晚上 6、8、10、12 點各查一次。' + (next ? `下一次約在台灣時間 ${next}。` : '');
   }
   else if (sum.state === 'off_hours') { headline = '現在不是查詢時段'; detail = `即時人流只在美東 16–24 時查詢${wait ? '；' + wait : ''}。灰色長條是平常人流。`; }
   else if (!live.length) { headline = `華府 ${dc || '--'} 查詢：${shops.length} 家店都沒有即時人流`; detail = '沒有即時值不等於店家打烊。'; }
