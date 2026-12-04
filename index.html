@@ -1271,7 +1271,7 @@
 
 </style>
 <link rel="stylesheet" href="/i18n.css?v=20260916b">
-<script src="/i18n.js?v=20261204a" defer></script>
+<script src="/i18n.js?v=20261204b" defer></script>
 <script src="/cross-context.js"></script>
 <script src="/three-scenes.js?v=20261203a" defer></script>
 <script src="/kalshi-markets.js?v=20260923a" defer></script>
@@ -1391,6 +1391,7 @@
 .pizza-radar-summary span{color:var(--text-dim);font-size:.8rem}
 .pizza-radar-summary.hot{border-left-color:var(--accent2)} .pizza-radar-summary.hot strong{color:var(--accent2)}
 .pizza-radar-summary.ok{border-left-color:var(--accent)}
+.pizza-radar-summary.warn{border-left-color:#f0a040} .pizza-radar-summary.warn strong{color:#f0a040}
 .pizza-radar-summary:empty{display:none}
 </style>
 </head>
@@ -2927,6 +2928,13 @@ function renderPizzaRadar(json) {
   let headline, detail, tone = 'dim';
   if (!shops.length) { headline = '尚未取得披薩店資料'; detail = ''; }
   else if (sum.state === 'setup_needed') { headline = '披薩店尚未在 BestTime 建檔，還沒有人流資料'; detail = '建檔完成後，每天美東 16–24 時會自動更新。'; }
+  else if (sum.source_issue && sum.source_issue.kind) {
+    const since = Date.parse(sum.source_issue.since);
+    const sinceTxt = Number.isFinite(since) ? new Date(since).toLocaleString('zh-TW', {timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false}) : '';
+    headline = '即時人流來源暫時異常，目前沒有即時數字';
+    detail = (sinceTxt ? `從台灣時間 ${sinceTxt} 起抓不到即時資料。` : '') + '已自動通知站長處理；灰色長條仍是各店平常的人潮，不是現在的數字。';
+    tone = 'warn';
+  }
   else if (sum.state === 'baseline_only') {
     const usual = usualNowAverage(shops);
     headline = usual ? `華府現在平常的人潮約 ${usual.avg}%（${usual.n} 家平均），目前沒有即時人流` : '目前只有平常人流，沒有即時人流';
@@ -5044,7 +5052,7 @@ async function fetchFirmsEvents() { /* no-op: 改由 fetchRealPizzaData 從 data
   })();
 })();
 </script>
-<link rel="stylesheet" href="/theme-8bit.css?v=20261203a">
+<link rel="stylesheet" href="/theme-8bit.css?v=20261204a">
 </body>
 </html>
 
