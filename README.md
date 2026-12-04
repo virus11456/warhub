@@ -46,7 +46,7 @@ python -m http.server 8000
 推播需要 `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` 或 `DISCORD_WEBHOOK_URL`。
 不可把金鑰放進前端、資料 JSON 或 Git。Vercel token 應只具有此倉庫唯讀權限。
 
-詳見 [來源稽核與後續工作](docs/DATA_AUDIT.md) 與 [運維說明](docs/OPERATIONS.md)。
+詳見 [來源稽核與後續工作](docs/DATA_AUDIT.md)、[運維說明](docs/OPERATIONS.md) 與 [更新紀錄](docs/CHANGELOG.md)。
 
 ### 更新頻率與額度
 
