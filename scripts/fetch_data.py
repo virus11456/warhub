@@ -1901,25 +1901,24 @@ async def fetch_pizza_feed(session) -> dict:
         return {}
 
 
-APIFY_ACTOR = "scraperlink~google-maps-scraper"
-# Paid runs follow the pizza theory: after-work hours in Washington matter most.
-APIFY_EVENING_INTERVAL = timedelta(minutes=55)    # 17:00–04:00 ET: about hourly (pizza quick update)
-APIFY_DAY_INTERVAL = timedelta(minutes=175)       # 04:00–17:00 ET with a venue open: about every 3 hours
-APIFY_CLOSED_INTERVAL = timedelta(minutes=150)    # every venue closed: still about twice, to catch after-hours activity
-APIFY_MONTHLY_RUNS = 520                          # ≈ $3.9 of the $5 free credit at $0.0075 per run of 10 venues
-VENUE_HOURS_REFRESH = timedelta(days=30)          # opening hours come with the run about once a month
+APIFY_ACTOR = "compass~crawler-google-places"   # Apify's own Google Maps actor (scraperlink hit its free cap on 2026-12-01)
+# Paid runs follow the pizza theory: Washington's after-work evening matters most. One compass run for the
+# six pizza shops costs about $0.036, so the $5 monthly free credit covers about four runs a day.
+APIFY_SLOTS_ET = (18, 20, 22, 0)                  # Washington hours that get one run each
+APIFY_SLOT_GAP = timedelta(minutes=90)            # never two runs in the same slot
+APIFY_MONTHLY_RUNS = 120                          # ≈ $4.3 of the $5 free credit (4 slots × 30 days)
+VENUE_HOURS_REFRESH = timedelta(days=30)          # opening hours are saved from the run about once a month
 
 
-def apify_interval(now: datetime, hours_store: dict) -> tuple[timedelta, str]:
-    """Minimum spacing for the next paid Apify run, from Washington time and the stored opening hours."""
+def apify_slot(now: datetime, last: datetime | None) -> tuple[bool, str]:
+    """(due, window): a paid run is due once per Washington slot hour (APIFY_SLOTS_ET), never twice within
+    APIFY_SLOT_GAP; any other hour is 'off_slot' and makes no request."""
     from zoneinfo import ZoneInfo
-    from venue_hours import all_closed
-    if all_closed(hours_store, now):
-        return APIFY_CLOSED_INTERVAL, "all_closed"
-    hour = now.astimezone(ZoneInfo("America/New_York")).hour
-    if hour >= 17 or hour < 4:
-        return APIFY_EVENING_INTERVAL, "evening"
-    return APIFY_DAY_INTERVAL, "daytime"
+    if now.astimezone(ZoneInfo("America/New_York")).hour not in APIFY_SLOTS_ET:
+        return False, "off_slot"
+    if last and last.tzinfo and now - last < APIFY_SLOT_GAP:
+        return False, "slot_done"
+    return True, "slot"
 
 
 def venue_hours_due(store: dict, now: datetime) -> bool:
@@ -1932,12 +1931,14 @@ def venue_hours_due(store: dict, now: datetime) -> bool:
 
 async def fetch_popular_times(session: aiohttp.ClientSession, previous: dict) -> dict:
     """
-    Google popular times for all 10 venues (6 pizza shops + 4 bars) in one Apify run (scraperlink actor,
-    place IDs from data/venue_hours.json). Returns {"entries": {display name: feed-style entry}, "usage": …}.
-    Budget: spacing from apify_interval (about hourly 17:00–04:00 Washington time, about every 3 hours by day,
-    about every 2.5 hours while every venue is closed) and APIFY_MONTHLY_RUNS per UTC month; a skipped or
-    failed run reuses the previous entries, whose live values then age out after 90 minutes (FEED_MAX_AGE).
-    About once a month the same run also asks for place details and refreshes data/venue_hours.json.
+    Google popular times for the 6 pizza shops in one Apify run (compass actor, place IDs from
+    data/venue_hours.json; the 4 bars are left out to stay inside the free credit).
+    Returns {"entries": {display name: feed-style entry}, "usage": …}.
+    Budget: one run per Washington slot hour (apify_slot: 18, 20, 22 and 0 o'clock) and APIFY_MONTHLY_RUNS
+    per UTC month for this actor; a skipped or failed run reuses the previous entries, whose live values
+    then age out after 90 minutes (FEED_MAX_AGE). An HTTP 200 with no usable items is an error ('empty' or
+    'unmatched'), never a normal reading. About once a month the run's opening hours are saved to
+    data/venue_hours.json.
     """
     from pizza_traffic import apify_entries
     from venue_hours import load as load_hours, apply_apify_hours, save as save_hours
@@ -1945,8 +1946,8 @@ async def fetch_popular_times(session: aiohttp.ClientSession, previous: dict) ->
     prev = (previous or {}).get("popular_times") or {}
     usage = dict(prev.get("usage") or {})
     month = now.strftime("%Y-%m")
-    if usage.get("month") != month:
-        usage = {"month": month, "runs": 0}
+    if usage.get("month") != month or usage.get("actor") != APIFY_ACTOR:
+        usage = {"month": month, "runs": 0, "actor": APIFY_ACTOR}
     reuse = {"entries": prev.get("entries") or {}, "usage": usage, "fetched_at": prev.get("fetched_at")}
     token = os.environ.get("APIFY_TOKEN", "").strip()
     if not token:
@@ -1956,20 +1957,21 @@ async def fetch_popular_times(session: aiohttp.ClientSession, previous: dict) ->
     except ValueError:
         last = None
     hours_store = load_hours()
-    interval, window = apify_interval(now, hours_store)
+    due, window = apify_slot(now, last)
     reuse["window"] = window
-    if last and last.tzinfo and now - last < interval:
-        return {**reuse, "skipped": "interval"}
+    if not due:
+        return {**reuse, "skipped": window}
     if usage.get("runs", 0) >= APIFY_MONTHLY_RUNS:
         log.warning(f"Apify monthly cap reached ({usage['runs']} runs in {month}); reusing last popular times")
         return {**reuse, "skipped": "monthly_cap"}
     stored = (hours_store.get("venues") or {})
-    names = {v["place_id"]: n for n, v in stored.items() if isinstance(v, dict) and v.get("place_id") and not v.get("permanently_closed")}
+    names = {v["place_id"]: n for n, v in stored.items() if isinstance(v, dict) and v.get("place_id")
+             and v.get("kind") == "pizza" and not v.get("permanently_closed")}
     if not names:
         return {**reuse, "skipped": "no_place_ids"}
     refresh_hours = venue_hours_due(hours_store, now)
-    body = {"placeIds": list(names), "popularTimes": True, "placeDetails": refresh_hours, "maxReviews": 0,
-            "maxImages": 0, "hl": "en"}
+    body = {"placeIds": list(names), "scrapePlaceDetailPage": True, "maxReviews": 0, "maxImages": 0,
+            "language": "en"}
     usage["runs"] = usage.get("runs", 0) + 1   # counted before the call: a timed-out run may still be billed
     try:
         async with session.post(f"https://api.apify.com/v2/acts/{APIFY_ACTOR}/run-sync-get-dataset-items?timeout=150",
@@ -1983,8 +1985,11 @@ async def fetch_popular_times(session: aiohttp.ClientSession, previous: dict) ->
     except Exception as e:
         log.warning(f"Apify popular times failed: {type(e).__name__}")
         return {**reuse, "usage": usage, "error": type(e).__name__}
-    items = items if isinstance(items, list) else []
-    if refresh_hours and items:
+    items = [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
+    if not items:
+        log.warning(f"Apify popular times: HTTP 200 but no items ({window}, run {usage['runs']} of {month})")
+        return {**reuse, "usage": usage, "error": "empty"}
+    if refresh_hours:
         try:
             save_hours(apply_apify_hours(hours_store, items, names, now))
             stored = hours_store.get("venues") or {}
@@ -1992,10 +1997,13 @@ async def fetch_popular_times(session: aiohttp.ClientSession, previous: dict) ->
         except OSError as e:
             log.warning(f"Venue opening hours not saved: {type(e).__name__}")
     entries = apify_entries(items, names, now, stored)
+    if not entries:
+        log.warning(f"Apify popular times: {len(items)} items but none matched a stored place ID")
+        return {**reuse, "usage": usage, "error": "unmatched"}
     live = sum(e["live"] is not None for e in entries.values())
     log.info(f"Apify popular times ({window}): {len(entries)}/{len(names)} venues, {live} live, run {usage['runs']} of {month}")
     return {"entries": entries, "usage": usage, "fetched_at": now.isoformat(), "window": window,
-            **({"hours_refreshed": True} if refresh_hours and items else {})}
+            **({"hours_refreshed": True} if refresh_hours else {})}
 
 
 async def fetch_pizza(session: aiohttp.ClientSession, previous_shops, popular=None) -> dict:

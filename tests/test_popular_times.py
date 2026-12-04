@@ -93,15 +93,41 @@ class ConversionTests(unittest.TestCase):
         self.assertEqual([x['name'] for x in alerts.pizza_hot_shops(shops)], ['We, The Pizza'])
         self.assertIn('已過營業時間', alerts.build_pizza_alert([s], {}))
 
-    def test_interval_follows_washington_time_and_closures(self):
-        open_all = {'venues': {'A': {'hours': ALL_DAY}}}
-        self.assertEqual(f.apify_interval(NOW, open_all), (f.APIFY_EVENING_INTERVAL, 'evening'))          # 21:55
-        self.assertEqual(f.apify_interval(datetime(2026, 12, 1, 19, tzinfo=timezone.utc), open_all)[1], 'daytime')  # 14:00
-        self.assertEqual(f.apify_interval(datetime(2026, 12, 1, 8, tzinfo=timezone.utc), open_all)[1], 'evening')   # 03:00
-        closed = {'venues': {'A': {'hours': CLOSED_BY_NOW}}}
-        self.assertEqual(f.apify_interval(datetime(2026, 12, 1, 11, tzinfo=timezone.utc), closed),
-                         (f.APIFY_CLOSED_INTERVAL, 'all_closed'))                                           # 06:00
-        self.assertLess(f.APIFY_EVENING_INTERVAL, timedelta(hours=1))   # the hourly quick update is never skipped by spacing
+    def test_runs_once_per_washington_evening_slot(self):
+        at = lambda h, m=5: datetime(2026, 12, 2, h, m, tzinfo=timezone.utc)   # UTC; ET = UTC-5 in December
+        self.assertEqual(f.apify_slot(at(23), None), (True, 'slot'))            # 18:05 ET
+        self.assertEqual(f.apify_slot(at(23, 50), at(23)), (False, 'slot_done'))
+        self.assertEqual(f.apify_slot(datetime(2026, 12, 3, 1, 5, tzinfo=timezone.utc), at(23)), (True, 'slot'))  # 20:05 ET, slot 2h ago
+        self.assertEqual(f.apify_slot(datetime(2026, 12, 3, 5, 10, tzinfo=timezone.utc), None), (True, 'slot'))  # 00:10 ET
+        self.assertEqual(f.apify_slot(at(19), None), (False, 'off_slot'))       # 14:05 ET: no paid run
+        self.assertEqual(f.apify_slot(at(2), None), (False, 'off_slot'))        # 21:05 ET
+        self.assertLessEqual(len(f.APIFY_SLOTS_ET) * 31, f.APIFY_MONTHLY_RUNS + len(f.APIFY_SLOTS_ET) * 2)
+        self.assertLessEqual(f.APIFY_MONTHLY_RUNS * 0.0361, 5.0)                # six-shop compass run inside the free $5
+
+    def test_compass_histogram_moves_after_midnight_hours_to_the_next_day(self):
+        rows = [{'hour': h, 'occupancyPercent': 10 + h} for h in list(range(6, 24)) + [0, 1, 2]]
+        hist = {'Su': rows, 'Mo': [{'hour': 12, 'occupancyPercent': 0}], 'Sa': [{'hour': 23, 'occupancyPercent': 5},
+                                                                               {'hour': 0, 'occupancyPercent': 7}]}
+        wk = pt.compass_week(hist)
+        self.assertEqual(wk['0'][21], 31)                 # Sunday 21:00
+        self.assertEqual(wk['1'][1], 11)                  # Sunday's "1 AM" is Monday 01:00
+        self.assertEqual(wk['1'][12], 0)                  # a real 0 stays 0
+        self.assertIsNone(wk['0'][1])                     # nothing guessed for Sunday 01:00
+        self.assertEqual(wk['0'][0], 7)                   # Saturday's midnight wraps to Sunday
+        out = pt.apify_entries([{'placeId': 'a', 'popularTimesHistogram': hist, 'popularTimesLivePercent': 49,
+                                 'popularTimesLiveText': 'Not too busy'}], {'a': 'Extreme Pizza'}, NOW,
+                               {'Extreme Pizza': {'hours': ALL_DAY}})
+        self.assertEqual((out['Extreme Pizza']['live'], out['Extreme Pizza']['usual_week']['1'][1]), (49, 11))
+        self.assertEqual(pt.compass_week(None), {})
+
+    def test_compass_opening_hours_list(self):
+        store = {'venues': {'Extreme Pizza': {'place_id': 'a', 'kind': 'pizza'}}}
+        days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+        rows = [{'day': d, 'hours': '11 AM to 10 PM'} for d in days[:-1]] + [{'day': 'Sunday', 'hours': 'Closed'}]
+        vh.apply_apify_hours(store, [{'placeId': 'a', 'openingHours': rows}], {'a': 'Extreme Pizza'}, NOW)
+        self.assertEqual(store['venues']['Extreme Pizza']['hours']['1'], [[660, 1320]])
+        self.assertEqual(store['venues']['Extreme Pizza']['hours']['0'], [])
+        self.assertEqual(store['errors'], {})
 
     def test_hours_refresh_due_monthly_or_when_not_from_apify(self):
         fresh = {'source': 'Google Maps via Apify', 'fetched_at': (NOW - timedelta(days=3)).isoformat()}
@@ -129,23 +155,34 @@ class BudgetTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         p = patch.dict('os.environ', {'APIFY_TOKEN': 'apify_api_SECRET'}); p.start(); self.addCleanup(p.stop)
 
-    async def test_no_token_interval_and_monthly_cap_skip_without_request(self):
+    def due(self):
+        p = patch.object(f, 'apify_slot', lambda now, last: (True, 'slot')); p.start(); self.addCleanup(p.stop)
+
+    async def test_no_token_slot_and_monthly_cap_skip_without_request(self):
         s = Session()
         with patch.dict('os.environ', {'APIFY_TOKEN': ''}):
             self.assertEqual((await f.fetch_popular_times(s, {}))['skipped'], 'no_token')
         recent = {'popular_times': {'fetched_at': datetime.now(timezone.utc).isoformat(), 'entries': {'x': {}}}}
         r = await f.fetch_popular_times(s, recent)
-        self.assertEqual((r['skipped'], r['entries']), ('interval', {'x': {}}))
-        self.assertIn(r['window'], ('evening', 'daytime', 'all_closed'))
+        self.assertIn(r['skipped'], ('off_slot', 'slot_done'))
+        self.assertEqual(r['entries'], {'x': {}})
+        self.due()
         month = datetime.now(timezone.utc).strftime('%Y-%m')
-        capped = {'popular_times': {'usage': {'month': month, 'runs': f.APIFY_MONTHLY_RUNS}}}
+        capped = {'popular_times': {'usage': {'month': month, 'runs': f.APIFY_MONTHLY_RUNS, 'actor': f.APIFY_ACTOR}}}
         self.assertEqual((await f.fetch_popular_times(s, capped))['skipped'], 'monthly_cap')
         self.assertEqual(s.posts, 0)
 
     async def test_run_counts_usage_resets_monthly_and_masks_token(self):
+        self.due()
         old = {'popular_times': {'usage': {'month': '2000-01', 'runs': 999}}}
-        r = await f.fetch_popular_times(Session(body=[]), old)
-        self.assertEqual(r['usage']['runs'], 1)
+        with self.assertLogs('warhub', 'WARNING'):
+            r = await f.fetch_popular_times(Session(body=[]), old)
+        self.assertEqual((r['usage']['runs'], r['error']), (1, 'empty'))     # HTTP 200 with nothing is an error
+        month = datetime.now(timezone.utc).strftime('%Y-%m')
+        other = {'popular_times': {'usage': {'month': month, 'runs': 50, 'actor': 'scraperlink~google-maps-scraper'}}}
+        with self.assertLogs('warhub', 'WARNING'):
+            r = await f.fetch_popular_times(Session(body=[{'placeId': 'nope'}]), other)
+        self.assertEqual((r['usage'], r['error']), ({'month': month, 'runs': 1, 'actor': f.APIFY_ACTOR}, 'unmatched'))
         with self.assertLogs('warhub', 'WARNING') as logs:
             r = await f.fetch_popular_times(Session(status=402), {})
         self.assertEqual(r['error'], 'http_402')
@@ -162,14 +199,16 @@ class HoursRefreshTests(unittest.IsolatedAsyncioTestCase):
             path.write_text(json.dumps({'source': 'Google Maps via SerpApi', 'venues': {
                 'Pizzato Pizza': {'place_id': 'a', 'kind': 'pizza', 'hours': ALL_DAY}}}))
             body = [{'placeId': 'a', 'popularTimes': week(), 'popularTimesLivePercent': 30,
-                     'openingHours': {x: '11 AM–3 AM' for x in days}}]
+                     'openingHours': [{'day': x, 'hours': '11 AM to 3 AM'} for x in days]}]
             sent = {}
             class S(Session):
                 def post(self, url, **kw):
                     sent.update(kw.get('json') or {}); return super().post(url, **kw)
-            with patch.dict('os.environ', {'APIFY_TOKEN': 'apify_api_SECRET'}), patch.object(vh, 'HOURS_FILE', path):
+            with patch.dict('os.environ', {'APIFY_TOKEN': 'apify_api_SECRET'}), patch.object(vh, 'HOURS_FILE', path), \
+                    patch.object(f, 'apify_slot', lambda now, last: (True, 'slot')):
                 r = await f.fetch_popular_times(S(body=body), {})
-            self.assertTrue(sent['placeDetails'])
+            self.assertTrue(sent['scrapePlaceDetailPage'])
+            self.assertEqual(sent['placeIds'], ['a'])
             self.assertTrue(r['hours_refreshed'])
             saved = json.loads(path.read_text())
             self.assertEqual((saved['source'], saved['venues']['Pizzato Pizza']['hours']['1']),
@@ -205,7 +244,7 @@ class QuickUpdateTests(unittest.IsolatedAsyncioTestCase):
             before = {'updated_at': '2026-12-01T02:23:00+00:00', 'score': {'combined_score': 30}, 'pizza': [],
                       'popular_times': {'fetched_at': '2026-12-01T02:00:00+00:00', 'entries': {}}}
             path.write_text(json.dumps(before))
-            async def skipped(session, previous): return {**previous['popular_times'], 'skipped': 'interval'}
+            async def skipped(session, previous): return {**previous['popular_times'], 'skipped': 'off_slot'}
             with patch.object(f, 'DATA_FILE', path), patch.object(f, 'fetch_popular_times', skipped):
                 self.assertFalse(await f.pizza_quick_update())
             self.assertEqual(json.loads(path.read_text()), before)

@@ -110,15 +110,40 @@ def feed_shops(payload) -> dict:
 
 
 APIFY_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+COMPASS_DAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
+
+
+def compass_week(histogram) -> dict:
+    """compass popularTimesHistogram {'Su': [{'hour': 6, 'occupancyPercent': 0}, …, {'hour': 0…}], …} →
+    {'0'(Sunday)…'6': 24 local-time slots}. Google lists a day's late hours after 23 (…, 23, 0, 1, 2):
+    those belong to the next calendar day, so they are placed there. Hours Google does not list stay None."""
+    if not isinstance(histogram, dict):
+        return {}
+    slots = {str(d): [None] * 24 for d in range(7)}
+    for d, key in enumerate(COMPASS_DAYS):
+        rows = histogram.get(key)
+        if not isinstance(rows, list):
+            continue
+        day, prev = d, -1
+        for row in rows:
+            hour = (row or {}).get("hour") if isinstance(row, dict) else None
+            if not isinstance(hour, int) or isinstance(hour, bool) or not 0 <= hour <= 23:
+                continue
+            if hour < prev:          # wrapped past midnight
+                day = (d + 1) % 7
+            prev = hour
+            slots[str(day)][hour] = popularity(row.get("occupancyPercent"))
+    return {k: v for k, v in slots.items() if any(x is not None for x in v)}
 # Staff closing up can keep a shop "busy" for a while after its listed closing time. Only a live reading
 # this long after closing (or before opening) counts as after-hours activity.
 AFTER_HOURS_GRACE = timedelta(minutes=60)
 
 
 def apify_entries(items, names_by_place_id, now, hours_by_name=None) -> dict:
-    """Apify Google Maps items (scraperlink actor) → {display name: feed-style entry}, pizza shops and bars alike.
+    """Apify Google Maps items → {display name: feed-style entry}, pizza shops and bars alike.
 
-    popularTimes is {'Monday': {'6': 0…100, …, '23': …}} in local time; it becomes the usual week
+    compass items carry popularTimesHistogram (see compass_week); older scraperlink items carry
+    popularTimes {'Monday': {'6': 0…100, …, '23': …}} in local time; either becomes the usual week
     ({'0'(Sunday)…'6': 24 slots}, hours Google does not list stay None). popularTimesLivePercent is
     Google's live reading for this moment. Outside its stored opening hours a shop is closed unless Google
     still reports a live value above 0: that reading is kept (Google normally reports nothing for a closed
@@ -132,8 +157,8 @@ def apify_entries(items, names_by_place_id, now, hours_by_name=None) -> dict:
         name = names_by_place_id.get((item or {}).get("placeId")) if isinstance(item, dict) else None
         if not name:
             continue
-        usual = {}
-        for d, day in enumerate(APIFY_DAYS):
+        usual = compass_week(item.get("popularTimesHistogram"))
+        for d, day in enumerate([] if usual else APIFY_DAYS):
             row = (item.get("popularTimes") or {}).get(day) if isinstance(item.get("popularTimes"), dict) else None
             if not isinstance(row, dict):
                 continue
