@@ -52,7 +52,8 @@ scraperlink 這個爬蟲除了 Apify 的計費之外，對免費帳號另外設�
 
 ## 待確認
 
-- [ ] 華府 2026-12-04 18:00（台灣 12/5 07:00）第一次正式查詢，要確認真的有即時值寫入，並且 `popular_times.usage.actor` 是 compass。
+- [x] 華府 2026-12-04 18:00（台灣 12/5 07:00）第一次正式查詢，要確認真的有即時值寫入，並且 `popular_times.usage.actor` 是 compass。
+  - 已確認：2026-12-04 23:27Z 查詢成功，6 家都有即時值（`apify_live` 6/6），`usage` 為 compass、本月 1 次，無錯誤。Google 的文字描述（例如「Busier than usual」）和數字與平常比較的方向一致。
 - [ ] 月底核對 Apify 實際花費是否在 5 美元內。
 
 ## 以後怎麼查
