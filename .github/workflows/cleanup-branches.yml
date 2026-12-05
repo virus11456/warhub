@@ -3,6 +3,7 @@ name: 清理已合併分支
 # 手動執行：刪除「PR 已合併、而且合併後沒再改動」的分支。
 # 不刪 main、沒開過 PR 的分支、PR 關掉沒合併的分支，也不刪合併後又有新提交的分支。
 # 勾選「只列出」時不刪任何東西，只印出會刪哪些。
+# 「另外指定要刪的分支」可貼上分支名稱（空白分隔），用來刪除沒合併、確定不要的分支；main 永遠不刪。
 on:
   workflow_dispatch:
     inputs:
@@ -10,6 +11,10 @@ on:
         description: '只列出會刪哪些分支，不實際刪除'
         type: boolean
         default: false
+      extra_branches:
+        description: '另外指定要刪的分支（空白分隔，可留空）；main 永遠不刪'
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -26,6 +31,7 @@ jobs:
           REPO: ${{ github.repository }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           DRY_RUN: ${{ inputs.dry_run }}
+          EXTRA: ${{ inputs.extra_branches }}
         run: |
           set -euo pipefail
           # 已合併 PR 的「分支名 + 合併時的提交」，只算本倉庫自己的分支
@@ -38,6 +44,17 @@ jobs:
           # 兩邊完全相同 = 合併後沒再改動，才刪
           comm -12 merged.txt branches.txt | cut -d' ' -f1 \
             | grep -vxF "$DEFAULT_BRANCH" | grep -vx 'main' > targets.txt || true
+          # 另外指定的分支：必須存在，且不是 main／預設分支
+          set -f
+          for b in $EXTRA; do
+            if [ "$b" = "main" ] || [ "$b" = "$DEFAULT_BRANCH" ]; then
+              echo "::warning::略過 $b（不能刪）"
+            elif cut -d' ' -f1 branches.txt | grep -qxF "$b"; then
+              grep -qxF "$b" targets.txt || echo "$b" >> targets.txt
+            else
+              echo "::warning::找不到分支 $b"
+            fi
+          done
 
           echo "分支總數：$(wc -l < branches.txt)"
           echo "符合刪除條件：$(wc -l < targets.txt)"
@@ -59,5 +76,5 @@ jobs:
           else
             echo "已刪除 $deleted 個，失敗 $failed 個。" >> "$GITHUB_STEP_SUMMARY"
           fi
-          echo "保留（沒開過 PR、PR 未合併，或合併後有新提交）：" >> "$GITHUB_STEP_SUMMARY"
+          echo "保留：" >> "$GITHUB_STEP_SUMMARY"
           cut -d' ' -f1 branches.txt | grep -vxFf targets.txt | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY" || true
