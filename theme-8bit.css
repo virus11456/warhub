@@ -453,3 +453,8 @@ body.theme-8bit .pz-log-s { overflow-wrap:anywhere; color:var(--text); }
 body.theme-8bit .pz-log-list li.pz-log-empty { display:block; border-left-color:var(--text-dim); color:var(--text-dim); }
 body.theme-8bit .pz-log-note { margin:8px 0 0; font-size:12px; color:var(--text-dim); line-height:1.6; }
 @media (max-width:600px) { body.theme-8bit .pz-log-list li { grid-template-columns:1fr auto; } body.theme-8bit .pz-log-s { grid-column:1 / -1; } }
+/* section titles: 16x16 outlined pixel icons, drawn at whole-pixel scales (2x desktop, 1.5x phone) */
+body.theme-8bit .section-title > .px16 { width:32px; height:32px; flex:none; align-self:center; }
+@media (max-width:640px) { body.theme-8bit .section-title > .px16 { width:24px; height:24px; } }
+body.theme-8bit .section-title > .st-tx { flex:0 1 auto; min-width:0; }
+body.theme-8bit .section-title.win-bar > .st-tx { max-width:calc(100% - 4.5rem - 84px); }
