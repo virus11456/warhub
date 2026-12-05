@@ -170,6 +170,36 @@ class ConfirmAndContextTests(unittest.TestCase):
         self.assertFalse(pt.summarize([], {}, True, at)['thin'])
 
 
+class LogTests(unittest.TestCase):
+    shops = [{'name': 'A', 'busyness': 100, 'percentage_of_usual': 200, 'status': 'spike'},
+             {'name': 'B', 'busyness': 40, 'percentage_of_usual': 100, 'status': 'normal'},
+             {'name': 'C', 'busyness': None, 'percentage_of_usual': None, 'status': 'closed'}]
+
+    def test_only_busy_or_rush_rounds_are_logged_once_per_round(self):
+        s1 = {'level': 'busy', 'raw_level': 'busy', 'queried_at': '2026-12-04T23:27:56+00:00', 'index': 11.7,
+              'window': 'meal', 'context': 'friday_night', 'live_count': 6}
+        log = pt.update_log(None, s1, self.shops)
+        self.assertEqual(len(log), 1)
+        self.assertEqual((log[0]['at'], log[0]['level'], [x['name'] for x in log[0]['shops']], log[0]['review']),
+                         ('2026-12-04T23:27:56+00:00', 'busy', ['A'], None))
+        log[0]['review'] = 'none_found'
+        again = pt.update_log(log, dict(s1, index=12.0), self.shops)   # same round rebuilt: replaced, review kept
+        self.assertEqual((len(again), again[0]['index'], again[0]['review']), (1, 12.0, 'none_found'))
+        quiet = pt.update_log(again, {'level': 'normal', 'queried_at': '2026-12-05T01:00:00+00:00'}, self.shops)
+        self.assertEqual(len(quiet), 1)
+        rush = pt.update_log(quiet, {'level': 'busy', 'raw_level': 'spike', 'confirming': True,
+                                     'queried_at': '2026-12-05T01:00:00+00:00'}, self.shops)
+        self.assertEqual([e['raw_level'] for e in rush], ['busy', 'spike'])
+        self.assertEqual(pt.update_log(rush, {'level': None, 'queried_at': None}, []), rush)
+
+    def test_log_keeps_the_newest_entries(self):
+        log = []
+        for i in range(pt.LOG_LIMIT + 5):
+            log = pt.update_log(log, {'level': 'busy', 'queried_at': f'2026-12-{1 + i // 24:02d}T{i % 24:02d}:00:00+00:00'}, self.shops)
+        self.assertEqual(len(log), pt.LOG_LIMIT)
+        self.assertEqual(log[-1]['at'], '2026-12-03T16:00:00+00:00')
+
+
 class FeedTests(unittest.TestCase):
     def payload(self, live=None, minutes_ago=10, name=NAME):
         rows = [{'hour': h, 'popularity': 30} for h in range(6, 24)]

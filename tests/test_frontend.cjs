@@ -84,7 +84,14 @@ assert.ok(late.textContent.includes('深夜時段，2 家店')&&late.textContent
 const wait=R({pizza:[{name:'a',busyness:60,percentage_of_usual:160,status:'busy'},{name:'b',busyness:50,percentage_of_usual:170,status:'busy'}],pizza_summary:{state:'ok',level:'busy',confirming:true,context:'friday_night'}});
 assert.ok(wait.classList.contains('warn')&&wait.textContent.includes('下一輪查詢')&&wait.textContent.includes('週五晚上'));
 const thin=R({pizza:[{name:'a',busyness:40,percentage_of_usual:100,status:'normal'},{name:'b',busyness:null},{name:'c',busyness:null}],pizza_summary:{state:'ok',level:'normal',thin:true}});
-assert.ok(thin.textContent.includes('家數太少')&&!thin.textContent.includes('都在平常範圍內'));}
+assert.ok(thin.textContent.includes('家數太少')&&!thin.textContent.includes('都在平常範圍內'));
+const L=j=>{d.defaultView.renderPizzaLog(j);return d.querySelector('#pz-log-list');};
+assert.ok(L({}).textContent.includes('還沒有偏忙或爆單的紀錄'));
+const lg=L({pizza_log:[{at:'2026-12-04T23:27:56Z',level:'busy',raw_level:'busy',window:'meal',context:'friday_night',shops:[{name:"Domino's",pct:200,status:'spike'}]},
+  {at:'2026-12-05T03:05:00Z',level:'spike',raw_level:'spike',window:'late',shops:[{name:'A<b>',pct:180,status:'busy'},{name:'B',pct:170,status:'after_hours'}]}]});
+assert.equal(lg.children.length,2);assert.ok(lg.children[0].classList.contains('hot')&&lg.children[0].textContent.includes('爆單')&&lg.children[0].textContent.includes('深夜'));
+assert.ok(lg.children[0].textContent.includes('B 170%（打烊後）')&&!lg.innerHTML.includes('<b>A'));
+assert.ok(lg.children[1].textContent.replace(/\s/g,' ').includes('台灣 12/5 07:27')&&lg.children[1].textContent.includes('週五晚上')&&lg.children[1].textContent.includes("Domino's 200%"));}
 // Level, index and bars: a missing index is not shown as 0.
 {const w=d.defaultView;w.renderPizzaBlock({pizza:[],pizza_summary:{level:'busy',index:0},bars:{available:true,emptiness:30,avg_delta:-30,open_count:3,total:4}});
 assert.equal(d.querySelector('#pizza-level').textContent,'偏忙');assert.ok(d.querySelector('#pizza-index').textContent.includes('異常指數 0 / 100'));

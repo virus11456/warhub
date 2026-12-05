@@ -2041,7 +2041,8 @@ def pizza_source_issue(popular: dict, now: datetime) -> dict | None:
     return None
 
 
-async def fetch_pizza(session: aiohttp.ClientSession, previous_shops, popular=None, previous_summary=None) -> dict:
+async def fetch_pizza(session: aiohttp.ClientSession, previous_shops, popular=None, previous_summary=None,
+                      previous_log=None) -> dict:
     """
     五角大廈周邊披薩店人流：公開熱門時段資料（fetch_pizza_feed）為主，自有 BestTime 補缺。
     即時值僅在美東 16–24 時、且已由 besttime_setup.py 建檔（有 venue_id）的店查詢，每店每輪 1 credit；
@@ -2049,7 +2050,8 @@ async def fetch_pizza(session: aiohttp.ClientSession, previous_shops, popular=No
     主要來源給平常人流與 90 分鐘內的即時值（data_source='feed'）；它缺的店才用自有 BestTime 補；
     前台不顯示來源名稱。
     """
-    from pizza_traffic import PIZZA_VENUES, build_shops, confirm_level, load_venues, spike_events, summarize
+    from pizza_traffic import (PIZZA_VENUES, build_shops, confirm_level, load_venues, spike_events, summarize,
+                               update_log)
     venues = load_venues()
     key = os.environ.get("BESTTIME_API_KEY", "").strip()
     et_hour = besttime_et_hour()
@@ -2083,7 +2085,8 @@ async def fetch_pizza(session: aiohttp.ClientSession, previous_shops, popular=No
     log.info(f"Pizza: state={summary['state']} live={summary['live_count']}/{summary['total']} "
              f"(feed {summary['feed_live']}) ready={len(ready)} feed_shops={len(feed)} "
              f"level={summary['level']} index={summary['index']}")
-    return {"shops": shops, "summary": summary, "events": spike_events(shops)}
+    return {"shops": shops, "summary": summary, "events": spike_events(shops),
+            "log": update_log(previous_log, summary, shops)}
 
 
 def stored_venue_hours() -> dict | None:
@@ -2723,13 +2726,14 @@ async def pizza_quick_update() -> bool:
         if popular.get("error"):
             # Save the failed attempt (error count, usage) so the fault is visible and the budget stays honest.
             log.warning(f"pizza quick update: Apify run failed ({popular['error']}, {popular.get('errors_in_row')} in a row)")
-        pizza = await fetch_pizza(session, previous.get("pizza"), popular, previous.get("pizza_summary"))
+        pizza = await fetch_pizza(session, previous.get("pizza"), popular, previous.get("pizza_summary"),
+                                  previous.get("pizza_log"))
         bars = await fetch_bars(session, popular)
     now = datetime.now(timezone.utc)
     output = dict(previous)
     output.update({
         "pizza": pizza["shops"], "pizza_summary": pizza["summary"], "pizza_index": pizza["summary"]["index"],
-        "pizza_events": pizza["events"], "bars": bars, "popular_times": popular,
+        "pizza_events": pizza["events"], "pizza_log": pizza.get("log", previous.get("pizza_log")), "bars": bars, "popular_times": popular,
         "venue_hours": stored_venue_hours(), "pizza_updated_at": now.isoformat(),
     })
     if os.environ.get("WARHUB_NO_NOTIFY", "0").strip().lower() not in ("1", "true", "yes", "on"):
@@ -2767,7 +2771,8 @@ async def main():
         trade_catalog = setup_trade_availability(session, previous.get("trade_availability"))
         popular_task  = asyncio.create_task(measured("popular_times", fetch_popular_times(session, previous)))
         pizza_task    = asyncio.create_task(measured("pizza", fetch_pizza(session, previous.get("pizza"), popular_task,
-                                                                  previous.get("pizza_summary"))))
+                                                                  previous.get("pizza_summary"),
+                                                                  previous.get("pizza_log"))))
         poly_task     = asyncio.create_task(measured("polymarket", fetch_polymarket(session)))
         aviation_task = asyncio.create_task(measured("aviation", fetch_aviation(session)))
         firms_task    = asyncio.create_task(measured("firms", fetch_firms(session)))
@@ -2927,6 +2932,7 @@ async def main():
         "pizza_summary": pizza["summary"],
         "pizza_index":   pizza_index,
         "pizza_events":  pizza["events"],
+        "pizza_log":     pizza.get("log", previous.get("pizza_log")),
         "polymarket":    polymarket,
         "kalshi":        kalshi,
         "finance":       finance,

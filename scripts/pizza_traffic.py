@@ -403,6 +403,33 @@ def confirm_level(summary: dict, previous: dict | None) -> dict:
     return out
 
 
+LOG_LIMIT = 60   # newest busy/rush rounds kept in data.json pizza_log
+
+
+def update_log(log, summary: dict, shops: list[dict]) -> list[dict]:
+    """Append this round to the anomaly log when it read busy or rush (raw_level), keyed by queried_at.
+
+    A rebuild of the same round replaces its entry; quiet rounds add nothing. Each entry keeps the original
+    reading time, the shown level, the round's own level and the shops above usual. "review" stays None until
+    someone checks the news afterwards (the site never fills it in by itself).
+    """
+    out = [e for e in (log or []) if isinstance(e, dict) and e.get("at")]
+    raw = summary.get("raw_level", summary.get("level"))
+    at = summary.get("queried_at")
+    if raw not in ("busy", "spike") or not at:
+        return out[-LOG_LIMIT:]
+    hot = [{"name": s["name"], "busyness": s.get("busyness"), "pct": s.get("percentage_of_usual"),
+            "status": s.get("status")}
+           for s in shops if s.get("busyness") is not None and s.get("status") in ("busy", "spike", "after_hours")]
+    old = next((e for e in out if e["at"] == at), {})
+    entry = {"at": at, "level": summary.get("level"), "raw_level": raw, "index": summary.get("index"),
+             "window": summary.get("window"), "context": summary.get("context"),
+             "live": summary.get("live_count"), "shops": hot, "review": old.get("review")}
+    out = [e for e in out if e["at"] != at] + [entry]
+    out.sort(key=lambda e: str(e["at"]))
+    return out[-LOG_LIMIT:]
+
+
 def spike_events(shops: list[dict]) -> list[dict]:
     return [{"place_name": s["name"], "spike_magnitude": s["spike_magnitude"],
              "percentage_of_usual": s["percentage_of_usual"], "at": s["recorded_at"], "minutes_ago": 0}
