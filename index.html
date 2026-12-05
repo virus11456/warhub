@@ -790,6 +790,7 @@
     color: var(--text-dim);
     letter-spacing: 1px;
   }
+  footer .footer-meta a { color: var(--accent); }
   footer .footer-meta {
     white-space: nowrap;
     overflow: hidden;
@@ -925,7 +926,8 @@
     #clock         { display: none; }
     .live-dot      { display: none; }
     .header-status { gap: .5rem; }
-    .nav-guides .nav-tx, .nav-tg .nav-tx { display: none; }  /* 極小螢幕：導覽只留圖示 */
+    /* 極小螢幕：導覽只留圖示；文字改為只給讀屏軟體（仍是按鈕名稱） */
+    .nav-guides .nav-tx, .nav-tg .nav-tx { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap; }
     .nav-guides, .nav-tg { font-size:.9rem; padding:3px 8px; }
     .hdr-left { gap: .5rem; }
     .hdr-left .network-links { display: none; }  /* 姊妹站改由頁尾進入，避免擠壓時鐘 */
@@ -1271,7 +1273,7 @@
 
 </style>
 <link rel="stylesheet" href="/i18n.css?v=20260916b">
-<script src="/i18n.js?v=20261205d" defer></script>
+<script src="/i18n.js?v=20261205e" defer></script>
 <script src="/cross-context.js"></script>
 <script src="/three-scenes.js?v=20261203a" defer></script>
 <script src="/kalshi-markets.js?v=20260923a" defer></script>
@@ -1282,6 +1284,13 @@
 .ph-chip-year,.ph-chip-event,.ph-chip-tag,.shop-name,.wpi-f-name,.wpi-f-wt,.wpi-f-val,.wpi-ver,.wpi-subtitle,
 .wpi-num-lbl,.wpi-formula,.wpi-level,.hero-wpi-title,.ticker-label,.container small,.container em{font-size:.75rem!important}
 .footer-meta a,.network-links a,.cn-banner-s,.warmap-hint,.pla-hd,.fold-title{font-size:.75rem!important}
+/* 2026-12 a11y pass: these were ~9px on phones. */
+.wpi-scale span,.wpi-scale small,.wpi-footer,.wpi-footer span,footer .footer-meta,#last-update-ts,.network-links>span{font-size:.75rem!important}
+/* Touch screens: list links get at least ~24px of height to tap (WCAG 2.2 target size). */
+@media (pointer:coarse){
+  .network-links a,#taiwan-insight-timeline a,#taiwan-insight-body a,.kalshi-region-reference a,.news-title,
+  #pla-legend a,.footer-meta a,.prep-all,#air-card a{display:inline-block;padding-block:4px}
+}
 .container [style*="font-size:.6rem"],.container [style*="font-size:0.6rem"],.container [style*="font-size:.62rem"],
 .container [style*="font-size:.64rem"],.container [style*="font-size:.65rem"],.container [style*="font-size:0.65rem"],
 .container [style*="font-size:.66rem"],.container [style*="font-size:.68rem"],.container [style*="font-size:.7rem"],
@@ -1880,7 +1889,7 @@
 .avi-tr .row .up   { color:var(--accent2); }
 .avi-tr .row .down { color:var(--accent); }
 .avi-tr .row .flat { color:var(--text-dim); }
-.avi-tr .row .na   { color:rgba(255,255,255,.3); }
+.avi-tr .row .na   { color:var(--text-dim); }
 .avi-list       { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem; }
 @media (max-width: 340px) { .avi-list { grid-template-columns:1fr; } }
 .avi-item       { display:grid; grid-template-columns:12px 1fr auto; align-items:center; gap:.5rem; padding:.45rem .55rem; background:var(--bg3); border:1px solid var(--border); font-family:'Share Tech Mono',monospace; font-size:.7rem; }
@@ -2190,7 +2199,7 @@
       <span>·</span>
       <span>Polymarket 28% · Aviation 18% · GDELT 10% · 披薩人流 14% · FIRMS 10% · Sentiment 12% · Wiki焦慮 8%</span>
       <span>·</span>
-      <span style="color:rgba(255,255,255,.25)">僅供參考，非投資建議</span>
+      <span style="color:var(--text-dim)">僅供參考，非投資建議</span>
     </div>
   </div>
 
@@ -3185,7 +3194,7 @@ function regionShownNote(r, observation) {
   if (observation.provisional || r.display?.method !== 'median3' || !Number.isFinite(r.score_raw)) return '';
   return Math.round(r.score_raw) === Math.round(r.score) ? '' : ` · 這次 ${Math.round(r.score_raw)}`;
 }
-const REGION_MEDIAN_TIP = '大數字是近 3 次更新（約 6 小時）的中間值，避免單次新聞讓分數忽高忽低；「這次」是最新一輪自己的分數。';
+const REGION_MEDIAN_TIP = '大數字是近 3 次更新（約 6 小時）的中間值，避免單次新聞讓分數忽高忽低；「這次」是最新一輪自己的分數。等級（顏色）要超過門檻 3 分才會換，避免分數在門檻附近來回跳。';
 // 新聞量跟平常比：用「多／少 N%」，小於 10% 視為持平
 function newsVsUsual(delta) {
   if (typeof delta !== 'number' || !Number.isFinite(delta)) return '--';
