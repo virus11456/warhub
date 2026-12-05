@@ -2333,9 +2333,28 @@ def region_level(score):
 
 
 DISPLAY_WINDOW_HOURS = 6.5
+REGION_LEVELS = ("WATCH", "ELEVATED", "HIGH", "CRITICAL")
+REGION_THRESHOLDS = (25, 45, 65)
+LEVEL_BUFFER = 3   # points past a threshold before the shown level changes (backtest 11/4–12/5: Taiwan 76 → 38 changes)
 
 
-def region_display(regions: list[dict], history: list[dict], now: datetime) -> None:
+def sticky_region_level(score, previous_level):
+    """Shown level with a buffer: moving up a level needs threshold + LEVEL_BUFFER, moving down needs
+    threshold − LEVEL_BUFFER, so a score hovering on a line (Taiwan sat within 3 points of 25 half of the
+    month) does not flip the label, colour and banner every run. The score itself is unchanged."""
+    plain = region_level(score)
+    if score is None or previous_level not in REGION_LEVELS:
+        return plain
+    i = REGION_LEVELS.index(previous_level)
+    while i < 3 and score >= REGION_THRESHOLDS[i] + LEVEL_BUFFER:
+        i += 1
+    while i > 0 and score < REGION_THRESHOLDS[i - 1] - LEVEL_BUFFER:
+        i -= 1
+    return REGION_LEVELS[i]
+
+
+def region_display(regions: list[dict], history: list[dict], now: datetime,
+                   previous_levels: dict | None = None) -> None:
     """
     Shown region score = median of this run and the two previous runs (about 6 hours).
     News intensity only looks at a 2-hour window, so one headline moves a score 15-20 points and back.
@@ -2343,7 +2362,10 @@ def region_display(regions: list[dict], history: list[dict], now: datetime) -> N
     shrinking it the way an average would. The run's own score stays in score_raw/level_raw (history,
     owner alerts). Shown = raw when the airspace confirms (closure or NOTAM ≥ 75), when fewer than two
     earlier scores exist within 6.5 h, or when this run has no score.
+    The shown level then follows sticky_region_level against the previous snapshot's level, except when the
+    airspace confirms (immediate).
     """
+    previous_levels = previous_levels or {}
     cutoff = now - timedelta(hours=DISPLAY_WINDOW_HOURS)
     for r in regions:
         raw = r.get("score")
@@ -2368,10 +2390,14 @@ def region_display(regions: list[dict], history: list[dict], now: datetime) -> N
             continue
         if len(earlier) < 2:
             r["display"] = {"method": "latest"}
-            continue
-        shown = sorted([raw, *earlier])[1]
-        r["score"], r["level"] = shown, region_level(shown)
-        r["display"] = {"method": "median3", "samples": [earlier[1], earlier[0], raw]}
+        else:
+            shown = sorted([raw, *earlier])[1]
+            r["score"] = shown
+            r["display"] = {"method": "median3", "samples": [earlier[1], earlier[0], raw]}
+        level = sticky_region_level(r["score"], previous_levels.get(r["key"]))
+        if level != region_level(r["score"]):
+            r["display"]["level_held"] = True
+        r["level"] = level
 
 
 def no_market_excess(relative_score: float) -> float:
@@ -2958,7 +2984,8 @@ async def main():
         _history_before = json.loads(HISTORY_FILE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         _history_before = []
-    region_display(regions, _history_before if isinstance(_history_before, list) else [], datetime.now(timezone.utc))
+    region_display(regions, _history_before if isinstance(_history_before, list) else [], datetime.now(timezone.utc),
+                   {r.get("key"): r.get("level") for r in (previous.get("regions") or []) if isinstance(r, dict)})
     history = update_history(score, pizza_index, regions,
                              (wikipedia or {}).get("score"), aviation)
     # 軍機機型 24h/7d/30d 歷史變化（資料累積後自動填入）

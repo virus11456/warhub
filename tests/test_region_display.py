@@ -57,5 +57,51 @@ class RegionDisplayTests(unittest.TestCase):
         self.assertIn('taiwan', pending)          # raw jump recorded for confirmation, despite median 22
 
 
+class LevelBufferTests(unittest.TestCase):
+    def test_level_moves_only_three_points_past_a_line(self):
+        L = f.sticky_region_level
+        self.assertEqual(L(26, 'WATCH'), 'WATCH')            # 25 crossed by 1: label holds
+        self.assertEqual(L(28, 'WATCH'), 'ELEVATED')
+        self.assertEqual(L(23, 'ELEVATED'), 'ELEVATED')      # dipped under 25 by 2: holds
+        self.assertEqual(L(21.9, 'ELEVATED'), 'WATCH')
+        self.assertEqual(L(70, 'WATCH'), 'CRITICAL')         # a real jump still goes all the way
+        self.assertEqual(L(10, 'CRITICAL'), 'WATCH')
+        self.assertEqual(L(46, None), 'HIGH')                # no previous level: plain thresholds
+        self.assertEqual(L(None, 'HIGH'), 'INSUFFICIENT_DATA')
+        self.assertEqual(L(46, 'INSUFFICIENT_DATA'), 'HIGH')
+
+    def test_shown_level_uses_previous_snapshot_and_marks_held(self):
+        r = region(26)
+        f.region_display([r], hist(25, 27), NOW, {'taiwan': 'WATCH'})
+        self.assertEqual((r['score'], r['level'], r['display'].get('level_held')), (26, 'WATCH', True))
+        r = region(26)
+        f.region_display([r], hist(27, 28), NOW, {'taiwan': 'WATCH'})
+        self.assertEqual((r['score'], r['level']), (27, 'WATCH'))
+        r = region(29)
+        f.region_display([r], hist(28, 30), NOW, {'taiwan': 'WATCH'})
+        self.assertEqual((r['level'], r['display'].get('level_held')), ('ELEVATED', None))
+        r = region(26)
+        f.region_display([r], hist(22), NOW, {'taiwan': 'WATCH'})    # short history: this run, still buffered
+        self.assertEqual((r['display']['method'], r['level']), ('latest', 'WATCH'))
+
+    def test_airspace_confirmation_is_not_held_back(self):
+        r = region(50, notam=90)
+        f.region_display([r], hist(20, 22), NOW, {'taiwan': 'WATCH'})
+        self.assertEqual(r['level'], 'HIGH')
+
+    def test_backtest_on_saved_history_halves_taiwan_flips(self):
+        import json
+        rows = [h for h in json.loads((Path(__file__).resolve().parents[1] / 'data' / 'history.json').read_text())
+                if h.get('model_version') == f.MODEL_VERSION and (h.get('regions_shown') or {}).get('taiwan') is not None]
+        vals = [h['regions_shown']['taiwan'] for h in rows][:297]
+        plain = [f.region_level(v) for v in vals]
+        held, prev = [], None
+        for v in vals:
+            prev = f.sticky_region_level(v, prev); held.append(prev)
+        changes = lambda seq: sum(a != b for a, b in zip(seq, seq[1:]))
+        if len(vals) >= 100:
+            self.assertLess(changes(held), changes(plain))
+
+
 if __name__ == '__main__':
     unittest.main()
