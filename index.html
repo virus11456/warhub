@@ -1271,7 +1271,7 @@
 
 </style>
 <link rel="stylesheet" href="/i18n.css?v=20260916b">
-<script src="/i18n.js?v=20261205a" defer></script>
+<script src="/i18n.js?v=20261205b" defer></script>
 <script src="/cross-context.js"></script>
 <script src="/three-scenes.js?v=20261203a" defer></script>
 <script src="/kalshi-markets.js?v=20260923a" defer></script>
@@ -2398,6 +2398,8 @@ function renderPizzaLevel(json) {
   // 有即時值的店全都比平常冷清時，不說「正常」，照實寫冷清
   const live = (json?.pizza || []).filter(s => s && typeof s.busyness === 'number');
   if (sum.level === 'normal' && live.length && live.every(s => s.status === 'quiet')) [t, c] = ['比平常冷清', 'var(--accent)'];
+  // 有即時值的店太少（少於 3 家）時，不說「正常」
+  if (sum.level === 'normal' && sum.thin) [t, c] = ['資料不足', 'var(--text-dim)'];
   if (lv) { lv.textContent = t; lv.style.color = c; }
   if (ix) ix.textContent = typeof sum.index === 'number' ? `異常指數 ${Math.round(sum.index)} / 100`
     : usual ? `這時段 ${usual.n} 家平均 · 不是即時值`
@@ -2911,6 +2913,12 @@ async function fetchRealPizzaData() {
 }
 
 
+// 週五晚上、週末、美國國定假日本來就容易比平常忙（後端 pizza_summary.context）
+function pizzaContextNote(ctx) {
+  const name = { holiday: '今天是美國國定假日', weekend: '現在是週末', friday_night: '現在是週五晚上' }[ctx];
+  return name ? `${name}，店家本來就容易比平常忙，請保守看待。` : '';
+}
+
 // ── 人流雷達摘要：用一句話說清楚現在披薩店／酒吧的狀態（不推論軍事行動）──
 function renderPizzaRadar(json) {
   const el = document.getElementById('pizza-radar-summary');
@@ -2951,12 +2959,14 @@ function renderPizzaRadar(json) {
     const rule = hot.length === 1 ? '只有 1 家偏高，可能是那家店自己的狀況，整體只算「偏忙」；要 2 家以上同時明顯高於平常才算爆單（用餐尖峰要 2 家爆量或 3 家以上變忙）。' : '';
     const weight = sum.window === 'meal' ? '用餐尖峰本來就容易忙，異常指數打五折計算。'
       : sum.window === 'late' ? '深夜平常人少，異常指數加重 1.5 倍計算。' : '';
-    detail = `華府 ${dc || '--'} 的資料。${late.length && late.length !== hot.length ? `其中 ${late.join('、')} 已過營業時間仍有人流。` : ''}${late.length ? 'Google 平常不會為打烊的店顯示人流。' : ''}${rule}${weight}`;
+    const confirm = sum.confirming ? '這一輪已達爆單條件，要下一輪查詢（約 2 小時後）也一樣才會標成爆單。' : '';
+    detail = `華府 ${dc || '--'} 的資料。${late.length && late.length !== hot.length ? `其中 ${late.join('、')} 已過營業時間仍有人流。` : ''}${late.length ? 'Google 平常不會為打烊的店顯示人流。' : ''}${rule}${confirm}${weight}${pizzaContextNote(sum.context)}`;
     tone = sum.level === 'spike' ? 'hot' : 'warn';
   }
   else {
     const quiet = live.filter(s => s.status === 'quiet').length;
-    headline = quiet === live.length ? `${live.length}/${shops.length} 家店有即時人流，比平常冷清`
+    headline = sum.thin ? `只有 ${live.length}/${shops.length} 家店有即時人流，家數太少，還不能說一切正常`
+      : quiet === live.length ? `${live.length}/${shops.length} 家店有即時人流，比平常冷清`
       : quiet ? `${live.length}/${shops.length} 家店有即時人流，沒有比平常忙（${quiet} 家偏冷清）`
       : `${live.length}/${shops.length} 家店有即時人流，都在平常範圍內`;
     detail = `華府 ${dc || '--'} 的資料。`; tone = 'ok';

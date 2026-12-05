@@ -80,11 +80,17 @@ assert.ok(hot.textContent.includes('只有 1 家偏高'));
 const meal=R({pizza:[{name:'a',busyness:80,percentage_of_usual:220,status:'spike'},{name:'b',busyness:70,percentage_of_usual:210,status:'spike'}],pizza_summary:{state:'ok',level:'spike',window:'meal'}});
 assert.ok(meal.classList.contains('hot')&&meal.textContent.includes('用餐尖峰時段，2 家店')&&meal.textContent.includes('打五折'));
 const late=R({pizza:[{name:'a',busyness:60,percentage_of_usual:160,status:'busy'},{name:'b',busyness:50,percentage_of_usual:170,status:'busy'}],pizza_summary:{state:'ok',level:'spike',window:'late'}});
-assert.ok(late.textContent.includes('深夜時段，2 家店')&&late.textContent.includes('1.5 倍'));}
+assert.ok(late.textContent.includes('深夜時段，2 家店')&&late.textContent.includes('1.5 倍'));
+const wait=R({pizza:[{name:'a',busyness:60,percentage_of_usual:160,status:'busy'},{name:'b',busyness:50,percentage_of_usual:170,status:'busy'}],pizza_summary:{state:'ok',level:'busy',confirming:true,context:'friday_night'}});
+assert.ok(wait.classList.contains('warn')&&wait.textContent.includes('下一輪查詢')&&wait.textContent.includes('週五晚上'));
+const thin=R({pizza:[{name:'a',busyness:40,percentage_of_usual:100,status:'normal'},{name:'b',busyness:null},{name:'c',busyness:null}],pizza_summary:{state:'ok',level:'normal',thin:true}});
+assert.ok(thin.textContent.includes('家數太少')&&!thin.textContent.includes('都在平常範圍內'));}
 // Level, index and bars: a missing index is not shown as 0.
 {const w=d.defaultView;w.renderPizzaBlock({pizza:[],pizza_summary:{level:'busy',index:0},bars:{available:true,emptiness:30,avg_delta:-30,open_count:3,total:4}});
 assert.equal(d.querySelector('#pizza-level').textContent,'偏忙');assert.ok(d.querySelector('#pizza-index').textContent.includes('異常指數 0 / 100'));
 assert.ok(d.querySelector('#pizza-bars-line').textContent.startsWith('明顯比平常冷清（整體比平常 -30 個百分點，3/4'));
+w.renderPizzaBlock({pizza:[{name:'a',busyness:40}],pizza_summary:{level:'normal',index:null,thin:true},bars:{available:false}});
+assert.equal(d.querySelector('#pizza-level').textContent,'資料不足');
 // One very quiet bar while the rest are busier: name it, and do not call the whole group quiet.
 w.renderPizzaBlock({pizza:[],pizza_summary:{},bars:{available:true,emptiness:19.2,avg_delta:9.7,open_count:3,total:4,bars:[
   {name:'Crystal City Sports Pub',live_available:true,live_busyness:26,delta:-32},{name:"Freddie's Beach Bar",live_available:true,live_busyness:75,delta:48},

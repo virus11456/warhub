@@ -2041,7 +2041,7 @@ def pizza_source_issue(popular: dict, now: datetime) -> dict | None:
     return None
 
 
-async def fetch_pizza(session: aiohttp.ClientSession, previous_shops, popular=None) -> dict:
+async def fetch_pizza(session: aiohttp.ClientSession, previous_shops, popular=None, previous_summary=None) -> dict:
     """
     五角大廈周邊披薩店人流：公開熱門時段資料（fetch_pizza_feed）為主，自有 BestTime 補缺。
     即時值僅在美東 16–24 時、且已由 besttime_setup.py 建檔（有 venue_id）的店查詢，每店每輪 1 credit；
@@ -2049,7 +2049,7 @@ async def fetch_pizza(session: aiohttp.ClientSession, previous_shops, popular=No
     主要來源給平常人流與 90 分鐘內的即時值（data_source='feed'）；它缺的店才用自有 BestTime 補；
     前台不顯示來源名稱。
     """
-    from pizza_traffic import PIZZA_VENUES, build_shops, load_venues, spike_events, summarize
+    from pizza_traffic import PIZZA_VENUES, build_shops, confirm_level, load_venues, spike_events, summarize
     venues = load_venues()
     key = os.environ.get("BESTTIME_API_KEY", "").strip()
     et_hour = besttime_et_hour()
@@ -2069,7 +2069,8 @@ async def fetch_pizza(session: aiohttp.ClientSession, previous_shops, popular=No
             feed.setdefault(n, e)
     now = datetime.now(timezone.utc)
     shops = build_shops(live, venues, previous_shops, now, queried, feed)
-    summary = summarize(shops, venues, queried, now)
+    # A block-wide rush needs two rounds in a row (pizza_traffic.confirm_level).
+    summary = confirm_level(summarize(shops, venues, queried, now), previous_summary)
     messages = {n: r["error_message"] for n, r in live.items() if r.get("error_message")}
     if messages:
         summary["messages"] = messages
@@ -2722,7 +2723,7 @@ async def pizza_quick_update() -> bool:
         if popular.get("error"):
             # Save the failed attempt (error count, usage) so the fault is visible and the budget stays honest.
             log.warning(f"pizza quick update: Apify run failed ({popular['error']}, {popular.get('errors_in_row')} in a row)")
-        pizza = await fetch_pizza(session, previous.get("pizza"), popular)
+        pizza = await fetch_pizza(session, previous.get("pizza"), popular, previous.get("pizza_summary"))
         bars = await fetch_bars(session, popular)
     now = datetime.now(timezone.utc)
     output = dict(previous)
@@ -2765,7 +2766,8 @@ async def main():
         trade_api = setup_comtrade(session, previous.get("trade_api"))
         trade_catalog = setup_trade_availability(session, previous.get("trade_availability"))
         popular_task  = asyncio.create_task(measured("popular_times", fetch_popular_times(session, previous)))
-        pizza_task    = asyncio.create_task(measured("pizza", fetch_pizza(session, previous.get("pizza"), popular_task)))
+        pizza_task    = asyncio.create_task(measured("pizza", fetch_pizza(session, previous.get("pizza"), popular_task,
+                                                                  previous.get("pizza_summary"))))
         poly_task     = asyncio.create_task(measured("polymarket", fetch_polymarket(session)))
         aviation_task = asyncio.create_task(measured("aviation", fetch_aviation(session)))
         firms_task    = asyncio.create_task(measured("firms", fetch_firms(session)))

@@ -129,6 +129,47 @@ class TimeWeightTests(unittest.TestCase):
         self.assertEqual((s['level'], s['window'], s['index']), ('busy', 'meal', 11.7))
 
 
+class ConfirmAndContextTests(unittest.TestCase):
+    def s(self, level, at):
+        return {'level': level, 'queried_at': at}
+
+    def test_rush_needs_two_rounds_in_a_row(self):
+        a, b = '2026-12-04T23:05:00+00:00', '2026-12-05T01:05:00+00:00'
+        first = pt.confirm_level(self.s('spike', a), {'level': 'normal', 'queried_at': '2026-12-04T21:00:00+00:00'})
+        self.assertEqual((first['level'], first['raw_level'], first.get('confirming')), ('busy', 'spike', True))
+        second = pt.confirm_level(self.s('spike', b), first)
+        self.assertEqual((second['level'], second.get('confirming')), ('spike', None))
+        # a rebuild of the same round keeps that round's decision
+        again = pt.confirm_level(self.s('spike', b), second)
+        self.assertEqual(again['level'], 'spike')
+        self.assertEqual(pt.confirm_level(self.s('spike', a), first)['level'], 'busy')
+        # too far apart, or no previous round: not confirmed
+        late = pt.confirm_level(self.s('spike', '2026-12-05T06:00:00+00:00'), first)
+        self.assertEqual(late['level'], 'busy')
+        self.assertEqual(pt.confirm_level(self.s('spike', a), None)['level'], 'busy')
+        # other levels pass through
+        self.assertEqual(pt.confirm_level(self.s('normal', b), first)['level'], 'normal')
+        self.assertIsNone(pt.confirm_level(self.s(None, None), None)['level'])
+
+    def test_usually_busy_context(self):
+        et = lambda *a: datetime(*a, tzinfo=pt.ET)
+        self.assertEqual(pt.busy_context(et(2026, 12, 4, 18)), 'friday_night')
+        self.assertIsNone(pt.busy_context(et(2026, 12, 4, 12)))
+        self.assertEqual(pt.busy_context(et(2026, 12, 5, 20)), 'weekend')
+        self.assertEqual(pt.busy_context(et(2026, 11, 26, 19)), 'holiday')     # Thanksgiving
+        self.assertEqual(pt.busy_context(et(2026, 5, 25, 19)), 'holiday')      # Memorial Day
+        self.assertEqual(pt.busy_context(et(2026, 12, 25, 1)), 'holiday')
+        self.assertIsNone(pt.busy_context(et(2026, 12, 2, 22)))
+        self.assertIsNone(pt.busy_context(None))
+
+    def test_thin_sample_flag(self):
+        at = datetime(2026, 12, 2, 23, 0, tzinfo=pt.ET)
+        shop = lambda n: {'name': n, 'busyness': 40, 'percentage_of_usual': 100, 'status': 'normal', 'recorded_at': at.isoformat()}
+        self.assertTrue(pt.summarize([shop('A'), shop('B')], {}, True, at)['thin'])
+        self.assertFalse(pt.summarize([shop('A'), shop('B'), shop('C')], {}, True, at)['thin'])
+        self.assertFalse(pt.summarize([], {}, True, at)['thin'])
+
+
 class FeedTests(unittest.TestCase):
     def payload(self, live=None, minutes_ago=10, name=NAME):
         rows = [{'hour': h, 'popularity': 30} for h in range(6, 24)]

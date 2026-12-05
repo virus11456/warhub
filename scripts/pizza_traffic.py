@@ -331,11 +331,76 @@ def summarize(shops: list[dict], venues: dict, queried: bool, now: datetime) -> 
                           / len(compared)), 1)
     return {
         "state": state, "level": level, "index": index, "window": window, "hot_count": hot,
+        "context": busy_context(_parse_at(queried_at) or now) if live else None,
+        "thin": 0 < len(live) < THIN_LIVE,
         "live_count": len(live), "total": len(shops), "ready_venues": ready,
         "busy": [s["name"] for s in busy], "spikes": [s["name"] for s in spikes],
         "after_hours": [s["name"] for s in live if s.get("after_hours")],
         "queried_at": queried_at,
     }
+
+
+THIN_LIVE = 3          # fewer shops with a live value than this: too few to call the block "normal"
+CONFIRM_GAP = timedelta(hours=3)   # the earlier rush reading must be this recent to confirm a new one
+
+
+def _nth_weekday(year, month, weekday, n):
+    """Date of the n-th weekday (Mon=0) of a month; n=-1 is the last one."""
+    from datetime import date
+    if n > 0:
+        first = date(year, month, 1)
+        return first + timedelta(days=(weekday - first.weekday()) % 7 + 7 * (n - 1))
+    last = (date(year + (month == 12), month % 12 + 1, 1) - timedelta(days=1))
+    return last - timedelta(days=(last.weekday() - weekday) % 7)
+
+
+def us_federal_holiday(day) -> bool:
+    """US federal holidays (observed dates not shifted; only for a 'usually busy' note)."""
+    y = day.year
+    fixed = {(1, 1), (6, 19), (7, 4), (11, 11), (12, 25)}
+    if (day.month, day.day) in fixed:
+        return True
+    return day in {_nth_weekday(y, 1, 0, 3), _nth_weekday(y, 2, 0, 3), _nth_weekday(y, 5, 0, -1),
+                   _nth_weekday(y, 9, 0, 1), _nth_weekday(y, 10, 0, 2), _nth_weekday(y, 11, 3, 4)}
+
+
+def busy_context(when: datetime | None) -> str | None:
+    """'holiday' | 'weekend' | 'friday_night' when shops are usually busier anyway (ET date of the reading)."""
+    if when is None:
+        return None
+    local = when.astimezone(ET)
+    if us_federal_holiday(local.date()):
+        return "holiday"
+    if local.weekday() >= 5:
+        return "weekend"
+    if local.weekday() == 4 and local.hour >= 17:
+        return "friday_night"
+    return None
+
+
+def confirm_level(summary: dict, previous: dict | None) -> dict:
+    """A block-wide rush shows only when two query rounds in a row read as one (as the Telegram alert does).
+
+    summary["level"] from summarize() is this round's reading; it moves to raw_level, and level becomes "busy"
+    with confirming=True until the previous round (at most CONFIRM_GAP earlier) was also a rush. A rebuild of
+    the same round (same queried_at, e.g. the full update after a pizza-only run) keeps that round's decision.
+    """
+    out = dict(summary)
+    raw = out["raw_level"] = summary.get("level")
+    prev = previous if isinstance(previous, dict) else {}
+    same = prev.get("queried_at") and prev.get("queried_at") == summary.get("queried_at")
+    prev_raw = prev.get("prev_raw_level") if same else prev.get("raw_level", prev.get("level"))
+    prev_at = _parse_at(prev.get("prev_queried_at") if same else prev.get("queried_at"))
+    out["prev_raw_level"] = prev_raw
+    out["prev_queried_at"] = prev_at.isoformat() if prev_at else None
+    if raw != "spike":
+        return out
+    now_at = _parse_at(summary.get("queried_at"))
+    confirmed = (prev_raw == "spike" and prev_at is not None and now_at is not None
+                 and timedelta(0) < now_at - prev_at <= CONFIRM_GAP)
+    if not confirmed:
+        out["level"], out["confirming"] = "busy", True
+    return out
 
 
 def spike_events(shops: list[dict]) -> list[dict]:
