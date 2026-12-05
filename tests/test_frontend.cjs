@@ -164,6 +164,18 @@ w.renderPizzaRadar({pizza:[ok('a'),ok('b'),ok('c')],pizza_summary:{state:'ok',qu
 const t=d.querySelector('#pizza-radar-summary').textContent;assert.ok(t.includes('約 1 小時前的資料'),t);assert.ok(t.includes('下一次查詢'),t);
 assert.equal(w.nextPizzaSlotTw(Date.parse('2026-12-05T15:00:00Z'),[22,0]),'11:00');   // 10:00 ET → 22 ET = 11:00 Taipei
 assert.equal(w.nextPizzaSlotTw(Date.parse('2026-12-05T15:00:00Z')),'07:00');}
+// Safety net: live readings older than 90 minutes never show as "now" (12/5: a 05:10Z reading shown at 15:16Z).
+{const now=Date.parse('2026-12-05T15:16:00Z'),old='2026-12-05T05:10:44Z',wk={0:Array(24).fill(40)};
+const j={pizza:[{name:'a',busyness:3,status:'quiet',recorded_at:old,usual_week:wk,live_text:'x'},{name:'b',busyness:null,status:'closed'}],
+  pizza_summary:{state:'ok',level:'normal',index:0,live_count:1,queried_at:old},pizza_index:0};
+assert.equal(w.expireStalePizza(j,now),1);
+assert.equal(j.pizza[0].busyness,null);assert.equal(j.pizza[0].status,'baseline_only');assert.ok(!('live_text' in j.pizza[0]));
+assert.equal(j.pizza[1].status,'closed');
+assert.equal(j.pizza_summary.state,'baseline_only');assert.equal(j.pizza_summary.level,null);assert.equal(j.pizza_index,null);
+const fresh={pizza:[{name:'a',busyness:60,status:'busy',recorded_at:new Date(now-30*60000).toISOString()}],pizza_summary:{state:'ok',level:'busy',index:12}};
+assert.equal(w.expireStalePizza(fresh,now),0);assert.equal(fresh.pizza[0].busyness,60);assert.equal(fresh.pizza_summary.level,'busy');
+const nodate={pizza:[{name:'a',busyness:60}],pizza_summary:{state:'ok',level:'busy'}};
+assert.equal(w.expireStalePizza(nodate,now),1);assert.equal(nodate.pizza_summary.level,null);}
 assert.ok(!/PizzINT|pizzint/i.test(d.querySelector('#pizza-card').textContent));}
 // Without live readings the block still shows numbers: usual traffic for this Washington hour, labelled as not live.
 {const w=d.defaultView;const at=new Date('2026-10-29T00:30:00Z');   // Wed 20:30 ET
