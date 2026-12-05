@@ -108,6 +108,8 @@ class TimeWeightTests(unittest.TestCase):
         self.assertEqual(s['index'], round((100 + 60) * 0.5 / 3, 1))
         shops[1] = self.shop('B', 210, 'spike', at)
         self.assertEqual(pt.summarize(shops, {}, True, at)['level'], 'spike')
+        three = [self.shop(n, 160, 'busy', at) for n in 'ABC']   # three shops busy at once still counts
+        self.assertEqual(pt.summarize(three, {}, True, at)['level'], 'spike')
 
     def test_late_night_weighs_more_and_two_hot_shops_make_a_spike(self):
         at = datetime(2026, 12, 4, 23, 5, tzinfo=pt.ET)

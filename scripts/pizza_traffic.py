@@ -297,7 +297,7 @@ def summarize(shops: list[dict], venues: dict, queried: bool, now: datetime) -> 
     """Block-level reading and the WPI pizza factor (None unless at least two shops can be compared).
 
     One shop alone is at most "busy": a single crowded shop can be a party or a promotion. "spike" needs
-    at least two shops clearly above their usual hour, and during a meal rush at least two real spikes.
+    at least two shops clearly above their usual hour; during a meal rush two real spikes or three busy shops.
     The index weighs each shop's excess by the time of its reading (WINDOW_WEIGHT).
     """
     live = [s for s in shops if s.get("busyness") is not None]
@@ -319,7 +319,9 @@ def summarize(shops: list[dict], venues: dict, queried: bool, now: datetime) -> 
     hot = len(busy) + len(spikes)
     level = None
     if live:
-        enough = len(spikes) >= 2 if window == "meal" else hot >= 2
+        # Meal rush: two real spikes, or three or more shops busy at once (the 2025-06-12 7 PM case was
+        # "almost every shop"); elsewhere any two shops above usual.
+        enough = (len(spikes) >= 2 or hot >= 3) if window == "meal" else hot >= 2
         level = "spike" if enough else "busy" if hot else "normal"
     index = None
     if len(compared) >= 2:
