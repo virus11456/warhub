@@ -2393,7 +2393,7 @@ function usualNowAverage(shops, now = new Date()) {
 }
 
 // 前端保險：超過 90 分鐘的即時人流不當成「現在」（與後端 pizza_traffic.FEED_MAX_AGE 相同）。
-// 後端本來就會讓舊值過期；這裡防的是存檔或合併出錯時，舊的即時值被當成現在顯示。只留平常人流。
+// 後端本來就會讓舊值過期；這裡防的是存檔流程出錯時，舊的即時值被當成現在顯示。只留平常人流。
 const PIZZA_LIVE_MAX_AGE = 90 * 60000;
 function expireStalePizza(json, now = Date.now()) {
   const shops = Array.isArray(json?.pizza) ? json.pizza : [];
