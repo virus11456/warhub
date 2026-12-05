@@ -111,3 +111,5 @@ research/pizza-reviews.json 保存版本化重大行動定義與逐事件審核�
 - `thin`：有即時值的店 1～2 家（THIN_LIVE=3）。前台不寫「正常」，改為「資料不足」與「家數太少，還不能說一切正常」。
 - `data_quality` 標籤改為「Google 熱門時段（披薩店）」「酒吧人流」；酒吧 `not_configured` 的說明改為「為節省費用不查即時人流；網頁依 Google 營業時間顯示是否營業」。
 - 驗證：tests/test_pizza_traffic.py ConfirmAndContextTests、tests/test_frontend.cjs。
+
+2026-12-05 異常紀錄 `pizza_log`（data.json 內，最多 60 筆，LOG_LIMIT）：`pizza_traffic.update_log` 只收 `raw_level` 為 busy／spike 的查詢輪，以 `queried_at`（原觀測時間）為鍵；同一輪重算時取代該筆，並保留 `review`。每筆存 `level`（顯示的等級）、`raw_level`、`index`、`window`、`context`、`live`、`shops`（偏高的店：name／busyness／pct／status）與 `review`（事後核對結果，程式不自動填，預設 null）。`fetch_pizza(..., previous_log)` 的兩個呼叫點都帶入前一份 `pizza_log`；mock 或回傳沒有 log 時，沿用前一份。前台 `renderPizzaLog`：披薩卡「最近異常紀錄」收合區，新的在上，顯示最近 10 筆（台灣時間、華府時間、時段標籤、等級、店家與百分比）。空的時候寫「2026-12-05 起開始記錄」。驗證：tests/test_pizza_traffic.py LogTests、tests/test_frontend.cjs。

@@ -1271,7 +1271,7 @@
 
 </style>
 <link rel="stylesheet" href="/i18n.css?v=20260916b">
-<script src="/i18n.js?v=20261205b" defer></script>
+<script src="/i18n.js?v=20261205c" defer></script>
 <script src="/cross-context.js"></script>
 <script src="/three-scenes.js?v=20261203a" defer></script>
 <script src="/kalshi-markets.js?v=20260923a" defer></script>
@@ -1464,6 +1464,11 @@
       })();
       </script>
       <div id="pizza-radar-summary" class="pizza-radar-summary" aria-live="polite"></div>
+      <details class="pz-explain pz-log" id="pz-log">
+        <summary class="pz-explain-h">最近異常紀錄</summary>
+        <ul id="pz-log-list" class="pz-log-list"></ul>
+        <p class="pz-log-note">只記錄判為偏忙或爆單的查詢，時間是資料的原始觀測時間。事後有沒有發生相關事件，尚未逐筆核對。</p>
+      </details>
     </div>
 
     <div class="pz-3d" id="pz-3d">
@@ -2558,7 +2563,7 @@ function renderPizzaBlock(json) {
   renderPizzaShops(shops, json?.updated_at, json?.venue_hours);
   renderPizzaLevel(json);
   renderPizzaBars(json);
-  renderPizzaRadar(json);
+  renderPizzaRadar(json); renderPizzaLog(json);
   renderPizza3D(json);
 }
 
@@ -2880,7 +2885,7 @@ async function fetchRealPizzaData() {
       if (hres && hres.ok) WW_HISTORY = (await hres.json()).filter(h => h.model_version === 'wpi-4.0');
     } catch(err) { console.warn('[WARHUBS] history fetch error:', err.message); }
 
-      if(json.regions){renderRegions(json.regions);}renderPizzaRadar(json);
+      if(json.regions){renderRegions(json.regions);}renderPizzaRadar(json);renderPizzaLog(json);
     })().catch(err=>console.warn('[WARHUBS] history render error:',err.message));
 
     // 每日指標長期封存（避險群聚 & 經濟指標趨勢）
@@ -2912,6 +2917,23 @@ async function fetchRealPizzaData() {
   }
 }
 
+
+// 最近異常紀錄：後端 pizza_log（只收偏忙／爆單的查詢，新的在後）
+function renderPizzaLog(json) {
+  const list = document.getElementById('pz-log-list');
+  if (!list) return;
+  const log = (Array.isArray(json?.pizza_log) ? json.pizza_log : []).filter(e => e && Number.isFinite(Date.parse(e.at)));
+  if (!log.length) { list.innerHTML = '<li class="pz-log-empty">目前還沒有偏忙或爆單的紀錄（2026-12-05 起開始記錄）。</li>'; return; }
+  const fmt = (t, zone) => new Date(t).toLocaleString('zh-TW', { timeZone: zone, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+  const when = { meal: '用餐尖峰', late: '深夜' };
+  list.innerHTML = log.slice(-10).reverse().map(e => {
+    const lv = e.level === 'spike' ? ['爆單', 'hot'] : e.raw_level === 'spike' ? ['偏忙（等待確認）', 'warn'] : ['偏忙', 'warn'];
+    const shops = (e.shops || []).map(s => `${escapeHtml(s.name || '')}${typeof s.pct === 'number' ? ` ${Math.round(s.pct)}%` : ''}${s.status === 'after_hours' ? '（打烊後）' : ''}`).join('、');
+    const tags = [when[e.window], { holiday: '國定假日', weekend: '週末', friday_night: '週五晚上' }[e.context]].filter(Boolean).join(' · ');
+    return `<li class="${lv[1]}"><span class="pz-log-t">台灣 ${fmt(e.at, 'Asia/Taipei')}<small>華府 ${fmt(e.at, 'America/New_York')}${tags ? ' · ' + tags : ''}</small></span>`
+      + `<b>${lv[0]}</b><span class="pz-log-s">${shops || '—'}</span></li>`;
+  }).join('');
+}
 
 // 週五晚上、週末、美國國定假日本來就容易比平常忙（後端 pizza_summary.context）
 function pizzaContextNote(ctx) {
@@ -5072,7 +5094,7 @@ async function fetchFirmsEvents() { /* no-op: 改由 fetchRealPizzaData 從 data
   })();
 })();
 </script>
-<link rel="stylesheet" href="/theme-8bit.css?v=20261204a">
+<link rel="stylesheet" href="/theme-8bit.css?v=20261205a">
 </body>
 </html>
 

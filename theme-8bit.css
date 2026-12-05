@@ -419,3 +419,18 @@ body.theme-8bit #news-updated, body.theme-8bit #twnews-updated { display:none; }
 body.theme-8bit footer .footer-meta { white-space:normal; overflow:visible; text-overflow:clip; line-height:1.7; overflow-wrap:anywhere; }
 /* 披薩即時人流來源異常：橘色提示，不用紅色以免誤當成人流爆量 */
 body.theme-8bit .card .pizza-radar-summary.warn::before { background:#f0a040; }
+
+/* 披薩最近異常紀錄 */
+body.theme-8bit .pz-log { margin-top:12px; }
+body.theme-8bit .pz-log-list { list-style:none; margin:6px 0 0; padding:0; display:grid; gap:6px; }
+body.theme-8bit .pz-log-list li { display:grid; grid-template-columns:minmax(0,150px) auto minmax(0,1fr); gap:4px 12px; align-items:baseline;
+  font-size:14px; line-height:1.5; padding:6px 8px; background:var(--bg); border-left:3px solid var(--accent3); }
+body.theme-8bit .pz-log-list li.hot { border-left-color:var(--accent2); }
+body.theme-8bit .pz-log-list li.hot b { color:var(--accent2); }
+body.theme-8bit .pz-log-list li.warn b { color:var(--accent3); }
+body.theme-8bit .pz-log-list li b { font-family:var(--f-pix); font-weight:400; font-size:13px; white-space:nowrap; }
+body.theme-8bit .pz-log-t small { display:block; color:var(--text-dim); font-size:12px; }
+body.theme-8bit .pz-log-s { overflow-wrap:anywhere; color:var(--text); }
+body.theme-8bit .pz-log-list li.pz-log-empty { display:block; border-left-color:var(--text-dim); color:var(--text-dim); }
+body.theme-8bit .pz-log-note { margin:8px 0 0; font-size:12px; color:var(--text-dim); line-height:1.6; }
+@media (max-width:600px) { body.theme-8bit .pz-log-list li { grid-template-columns:1fr auto; } body.theme-8bit .pz-log-s { grid-column:1 / -1; } }
