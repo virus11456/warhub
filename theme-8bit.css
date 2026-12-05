@@ -285,18 +285,37 @@ body.theme-8bit .card :is(th) { font-family:var(--f-pix); font-weight:400; font-
 body.theme-8bit .card :is(td,th) { border-color:var(--border) !important; }
 body.theme-8bit .card tr + tr td { border-top:2px dashed var(--border) !important; }
 
-/* ── section nav (sticky with the header) ── */
-body.theme-8bit .sec-nav { max-width:1280px; margin:0 auto; display:flex; gap:6px; padding:0 0 8px; overflow-x:auto; scrollbar-width:none; }
+/* ── section nav (sticky with the header): colored tiles, icon above label ──
+   At the top of the page the links are big tiles; once the top row slides away (hdr-compact) they shrink
+   to small pills. The header gives the lost height back as margin so the page below does not jump. */
+body.theme-8bit { --nav-full:84px; --nav-mini:50px; }
+body.theme-8bit .sec-nav { max-width:1280px; margin:0 auto; display:flex; gap:8px; box-sizing:border-box; height:var(--nav-full);
+  padding:4px 8px 10px 2px; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; }
 body.theme-8bit .sec-nav::-webkit-scrollbar { display:none; }
-body.theme-8bit .sec-nav a { flex:none; display:inline-flex; align-items:center; gap:5px; min-height:36px; padding:6px 11px;
-  font-family:var(--f-pix); font-size:13px; color:var(--text); background:var(--bg3); text-decoration:none; margin:2px;
-  box-shadow:0 -2px var(--border),0 2px var(--border),-2px 0 var(--border),2px 0 var(--border); }
-body.theme-8bit .sec-nav a:hover { background:var(--raise); color:var(--text-primary); }
-body.theme-8bit .sec-nav a[aria-current="true"] { background:var(--accent3); color:#0a0d14;
-  box-shadow:0 -2px #8a6a14,0 2px #8a6a14,-2px 0 #8a6a14,2px 0 #8a6a14; }
-body.theme-8bit .sec-nav .px-ic { width:16px; height:16px; }
+body.theme-8bit .sec-nav a { --t:var(--bg3); --f:var(--text); flex:none; box-sizing:border-box; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:4px; width:72px; height:70px; padding:6px 4px 4px;
+  font-family:var(--f-pix); font-size:14px; letter-spacing:1px; line-height:1.1; color:var(--f); background:var(--t);
+  text-decoration:none; border:3px solid #000; border-radius:6px; box-shadow:4px 4px 0 #000; }
+body.theme-8bit .sec-nav a.t-pz { --t:#c8372d; --f:#fff; }
+body.theme-8bit .sec-nav a.t-rg { --t:#2f6fb3; --f:#fff; }
+body.theme-8bit .sec-nav a.t-tw { --t:#efe4cc; --f:#12161c; }
+body.theme-8bit .sec-nav a.t-nw { --t:#f0c23a; --f:#12161c; }
+body.theme-8bit .sec-nav a.t-ai { --t:#5fb6d8; --f:#12161c; }
+body.theme-8bit .sec-nav a.t-mk { --t:#287a45; --f:#fff; }
+body.theme-8bit .sec-nav a.t-gd { --t:#6b52a8; --f:#fff; }
+body.theme-8bit .sec-nav a:hover { filter:brightness(1.12); }
+body.theme-8bit .sec-nav a[aria-current="true"] { transform:translate(3px,3px); box-shadow:1px 1px 0 #000; outline:3px solid #fff; outline-offset:-7px; }
+body.theme-8bit .sec-nav a:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+body.theme-8bit .px16 { width:32px; height:32px; flex:none; shape-rendering:crispEdges; }
+body.theme-8bit .sec-nav .px16 { width:32px; height:32px; }
+body.theme-8bit.hdr-compact .sec-nav { height:var(--nav-mini); padding-bottom:8px; gap:6px; }
+body.theme-8bit.hdr-compact .sec-nav a { flex-direction:row; gap:5px; width:auto; height:38px; padding:2px 9px; font-size:13px; border-width:2px; box-shadow:3px 3px 0 #000; }
+body.theme-8bit.hdr-compact .sec-nav a[aria-current="true"] { transform:translate(2px,2px); box-shadow:1px 1px 0 #000; outline-offset:-5px; outline-width:2px; }
+body.theme-8bit.hdr-compact .sec-nav .px16 { width:20px; height:20px; }
+body.theme-8bit.hdr-compact header { margin-bottom:calc(var(--nav-full) - var(--nav-mini)); }
+body.theme-8bit :is(.nav-guides,.nav-tg) .px16 { width:20px; height:20px; vertical-align:middle; }
+@media (min-width:900px) { body.theme-8bit .sec-nav a { width:92px; } }
 body.theme-8bit :is(#pizza-card,#hero-board,#taiwan-insight-card,#news-card,#air-card,#poly-card,#prep-guides-card) { scroll-margin-top:calc(var(--hdr-h,100px) + 12px); }
-@media (max-width:640px) { body.theme-8bit .sec-nav { padding-bottom:5px; gap:4px; } body.theme-8bit .sec-nav a { min-height:38px; padding:5px 10px; font-size:13px; } }
 /* Narrow screens: tighter top bar; while scrolling down only the section nav stays (header slides up by
    the top row's height, so nothing below moves), scrolling up brings the row back. */
 @media (max-width:640px) {
