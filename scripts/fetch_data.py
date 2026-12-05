@@ -1908,6 +1908,46 @@ APIFY_SLOTS_ET = (18, 20, 22, 0)                  # Washington hours that get on
 APIFY_SLOT_GAP = timedelta(minutes=90)            # never two runs in the same slot
 APIFY_MONTHLY_RUNS = 120                          # ≈ $4.3 of the $5 free credit (4 slots × 30 days)
 VENUE_HOURS_REFRESH = timedelta(days=30)          # opening hours are saved from the run about once a month
+# Spending guard on top of the run cap, from the real Apify bill that collection_watchdog reads (free endpoint)
+# into data/watchdog.json. Spending is paced against a straight line to APIFY_BUDGET_PACE of the monthly limit
+# (plus a small early-month allowance); while ahead of it only the late-night slots run, because a late-night
+# crowd counts most (pizza_traffic.WINDOW_WEIGHT). At APIFY_BUDGET_STOP of the limit no run is sent.
+APIFY_PRIORITY_SLOTS_ET = (22, 0)
+APIFY_BUDGET_PACE = 0.9
+APIFY_BUDGET_ALLOWANCE = 0.25                     # USD, so the first days of a month are not judged on one run
+APIFY_BUDGET_STOP = 0.95
+WATCHDOG_FILE = DATA_DIR / "watchdog.json"
+
+
+def apify_budget(now: datetime, reading: dict | None) -> dict | None:
+    """Month-to-date Apify spend vs. pace: {used_usd, limit_usd, pace_usd, projected_usd, mode, checked_at}.
+    mode: 'normal' (all slots), 'saving' (late-night slots only) or 'stop' (no run). None without a
+    reading from this month; the run cap (APIFY_MONTHLY_RUNS) still applies then."""
+    import calendar
+    reading = reading or {}
+    used, limit = reading.get("used_usd"), reading.get("limit_usd")
+    try:
+        checked = datetime.fromisoformat(str(reading.get("checked_at")).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if not (isinstance(used, (int, float)) and isinstance(limit, (int, float)) and limit > 0 and checked.tzinfo):
+        return None
+    if checked.astimezone(timezone.utc).strftime("%Y-%m") != now.strftime("%Y-%m"):
+        return None
+    days = calendar.monthrange(now.year, now.month)[1]
+    elapsed = (now - now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)).total_seconds() / 86400
+    pace = APIFY_BUDGET_PACE * limit * elapsed / days + APIFY_BUDGET_ALLOWANCE
+    mode = "stop" if used >= APIFY_BUDGET_STOP * limit else "saving" if used > pace else "normal"
+    return {"used_usd": round(used, 3), "limit_usd": round(limit, 2), "pace_usd": round(pace, 2),
+            "projected_usd": round(used * days / max(elapsed, 2), 2), "mode": mode,
+            "checked_at": checked.isoformat()}
+
+
+def watchdog_usage() -> dict | None:
+    try:
+        return (json.loads(WATCHDOG_FILE.read_text(encoding="utf-8")) or {}).get("apify_usage")
+    except (OSError, ValueError, AttributeError):
+        return None
 
 
 def apify_slot(now: datetime, last: datetime | None) -> tuple[bool, str]:
@@ -1965,11 +2005,22 @@ async def fetch_popular_times(session: aiohttp.ClientSession, previous: dict) ->
     hours_store = load_hours()
     due, window = apify_slot(now, last)
     reuse["window"] = window
+    budget = apify_budget(now, watchdog_usage())
+    if budget:
+        reuse["budget"] = budget
     if not due:
         return {**reuse, "skipped": window}
     if usage.get("runs", 0) >= APIFY_MONTHLY_RUNS:
         log.warning(f"Apify monthly cap reached ({usage['runs']} runs in {month}); reusing last popular times")
         return {**reuse, "skipped": "monthly_cap"}
+    if budget and budget["mode"] == "stop":
+        log.warning(f"Apify spend ${budget['used_usd']} of ${budget['limit_usd']}: no run until next month")
+        return {**reuse, "skipped": "budget_stop"}
+    from zoneinfo import ZoneInfo
+    if budget and budget["mode"] == "saving" and \
+            now.astimezone(ZoneInfo("America/New_York")).hour not in APIFY_PRIORITY_SLOTS_ET:
+        log.info(f"Apify spend ${budget['used_usd']} ahead of pace ${budget['pace_usd']}: late-night slots only")
+        return {**reuse, "skipped": "budget_saving"}
     stored = (hours_store.get("venues") or {})
     names = {v["place_id"]: n for n, v in stored.items() if isinstance(v, dict) and v.get("place_id")
              and v.get("kind") == "pizza" and not v.get("permanently_closed")}
@@ -2014,7 +2065,7 @@ async def fetch_popular_times(session: aiohttp.ClientSession, previous: dict) ->
     live = sum(e["live"] is not None for e in entries.values())
     log.info(f"Apify popular times ({window}): {len(entries)}/{len(names)} venues, {live} live, run {usage['runs']} of {month}")
     return {"entries": entries, "usage": usage, "fetched_at": now.isoformat(), "attempted_at": now.isoformat(),
-            "window": window, "errors_in_row": 0,
+            "window": window, "errors_in_row": 0, **({"budget": budget} if budget else {}),
             **({"hours_refreshed": True} if refresh_hours else {})}
 
 
@@ -2026,7 +2077,7 @@ def pizza_source_issue(popular: dict, now: datetime) -> dict | None:
     (one can be a passing hiccup); 'stale' is no good run for PIZZA_SOURCE_STALE; 'monthly_cap' and 'no_token'
     are configuration limits. Shown on the pizza card and sent to the owner by collection_watchdog."""
     popular = popular or {}
-    if popular.get("skipped") in ("monthly_cap", "no_token"):
+    if popular.get("skipped") in ("monthly_cap", "budget_stop", "no_token"):
         return {"kind": popular["skipped"]}
     if popular.get("error") and int(popular.get("errors_in_row") or 0) >= 2:
         return {"kind": "error", "detail": str(popular["error"])[:40], "since": popular.get("first_error_at"),

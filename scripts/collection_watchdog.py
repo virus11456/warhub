@@ -27,12 +27,13 @@ STALE_AFTER = timedelta(hours=3)          # the external scheduler's longest nor
 DISPATCH_EVERY = timedelta(minutes=110)   # same spacing as the update's own guard
 ALERT_EVERY = timedelta(hours=12)
 PIZZA_ALERT_EVERY = timedelta(hours=12)
-CREDIT_CHECK_EVERY = timedelta(hours=20)
+CREDIT_CHECK_EVERY = timedelta(hours=4)    # free read; fetch_data paces paid runs on it
 CREDIT_WARN = 0.8                         # warn at 80% of the Apify monthly limit
 ISSUE_TEXT = {
     "error": "最近 {n} 次付費查詢都失敗（{detail}）",
     "stale": "超過 26 小時沒有成功取得資料",
     "monthly_cap": "本月 Apify 查詢次數已到上限，暫停查詢",
+    "budget_stop": "本月 Apify 花費已接近免費額度，暫停查詢到下個月",
     "no_token": "沒有設定 APIFY_TOKEN",
 }
 

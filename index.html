@@ -1271,7 +1271,7 @@
 
 </style>
 <link rel="stylesheet" href="/i18n.css?v=20260916b">
-<script src="/i18n.js?v=20261205c" defer></script>
+<script src="/i18n.js?v=20261205d" defer></script>
 <script src="/cross-context.js"></script>
 <script src="/three-scenes.js?v=20261203a" defer></script>
 <script src="/kalshi-markets.js?v=20260923a" defer></script>
@@ -2299,8 +2299,7 @@ function hoursLabel(hours, now = new Date()) {
 }
 
 // 披薩即時人流的付費查詢時段（華府 18、20、22、0 時，見 fetch_data.APIFY_SLOTS_ET）→ 下一次的台灣時間
-function nextPizzaSlotTw(now = Date.now()) {
-  const SLOTS = [18, 20, 22, 0];
+function nextPizzaSlotTw(now = Date.now(), SLOTS = [18, 20, 22, 0]) {
   let t = Math.ceil(now / 3600000) * 3600000;
   for (let i = 0; i < 25; i++, t += 3600000) {
     const h = Number(new Date(t).toLocaleString('en-US', {timeZone: 'America/New_York', hour: 'numeric', hour12: false})) % 24;
@@ -2935,6 +2934,17 @@ function renderPizzaLog(json) {
   }).join('');
 }
 
+// 下一次查詢時間（依後端花費控管：saving 只查華府 22、0 點；stop 暫停到下個月）＋資料已過多久
+function pizzaScheduleNote(json, at) {
+  const mode = json?.popular_times?.budget?.mode;
+  const age = Number.isFinite(at) ? Math.floor((Date.now() - at) / 3600000) : 0;
+  const ago = age >= 1 ? `這是約 ${age} 小時前的資料。` : '';
+  if (mode === 'stop') return ago + '本月免費查詢額度快用完，即時人流暫停到下個月。';
+  const next = nextPizzaSlotTw(Date.now(), mode === 'saving' ? [22, 0] : undefined);
+  const rule = mode === 'saving' ? '本月花費偏快，暫時只在華府晚上 10、12 點查詢。' : '';
+  return ago + rule + (next ? `下一次查詢約在台灣時間 ${next}。` : '');
+}
+
 // 週五晚上、週末、美國國定假日本來就容易比平常忙（後端 pizza_summary.context）
 function pizzaContextNote(ctx) {
   const name = { holiday: '今天是美國國定假日', weekend: '現在是週末', friday_night: '現在是週五晚上' }[ctx];
@@ -2968,11 +2978,10 @@ function renderPizzaRadar(json) {
   else if (sum.state === 'baseline_only') {
     const usual = usualNowAverage(shops);
     headline = usual ? `華府現在平常的人潮約 ${usual.avg}%（${usual.n} 家平均），目前沒有即時人流` : '目前只有平常人流，沒有即時人流';
-    const next = nextPizzaSlotTw();
-    detail = '灰色長條是各店平常的人潮；即時人流每天在華府晚上 6、8、10、12 點各查一次。' + (next ? `下一次約在台灣時間 ${next}。` : '');
+    detail = '灰色長條是各店平常的人潮；即時人流每天在華府晚上 6、8、10、12 點各查一次。' + pizzaScheduleNote(json);
   }
   else if (sum.state === 'off_hours') { headline = '現在不是查詢時段'; detail = `即時人流只在美東 16–24 時查詢${wait ? '；' + wait : ''}。灰色長條是平常人流。`; }
-  else if (!live.length) { headline = `華府 ${dc || '--'} 查詢：${shops.length} 家店都沒有即時人流`; detail = '沒有即時值不等於店家打烊。'; }
+  else if (!live.length) { headline = `華府 ${dc || '--'} 查詢：${shops.length} 家店都沒有即時人流`; detail = '沒有即時值不等於店家打烊。' + pizzaScheduleNote(json, at); }
   else if (hot.length) {
     const when = sum.window === 'meal' ? '用餐尖峰時段，' : sum.window === 'late' ? '深夜時段，' : '';
     headline = late.length === hot.length ? `${late.join('、')} 已過營業時間 1 小時以上仍有人流`
@@ -2982,7 +2991,7 @@ function renderPizzaRadar(json) {
     const weight = sum.window === 'meal' ? '用餐尖峰本來就容易忙，異常指數打五折計算。'
       : sum.window === 'late' ? '深夜平常人少，異常指數加重 1.5 倍計算。' : '';
     const confirm = sum.confirming ? '這一輪已達爆單條件，要下一輪查詢（約 2 小時後）也一樣才會標成爆單。' : '';
-    detail = `華府 ${dc || '--'} 的資料。${late.length && late.length !== hot.length ? `其中 ${late.join('、')} 已過營業時間仍有人流。` : ''}${late.length ? 'Google 平常不會為打烊的店顯示人流。' : ''}${rule}${confirm}${weight}${pizzaContextNote(sum.context)}`;
+    detail = `華府 ${dc || '--'} 的資料。${pizzaScheduleNote(json, at)}${late.length && late.length !== hot.length ? `其中 ${late.join('、')} 已過營業時間仍有人流。` : ''}${late.length ? 'Google 平常不會為打烊的店顯示人流。' : ''}${rule}${confirm}${weight}${pizzaContextNote(sum.context)}`;
     tone = sum.level === 'spike' ? 'hot' : 'warn';
   }
   else {
@@ -2991,7 +3000,7 @@ function renderPizzaRadar(json) {
       : quiet === live.length ? `${live.length}/${shops.length} 家店有即時人流，比平常冷清`
       : quiet ? `${live.length}/${shops.length} 家店有即時人流，沒有比平常忙（${quiet} 家偏冷清）`
       : `${live.length}/${shops.length} 家店有即時人流，都在平常範圍內`;
-    detail = `華府 ${dc || '--'} 的資料。`; tone = 'ok';
+    detail = `華府 ${dc || '--'} 的資料。${pizzaScheduleNote(json, at)}`; tone = 'ok';
   }
   el.className = 'pizza-radar-summary ' + tone;
   el.innerHTML = `<strong>${escapeHtml(headline)}</strong><span>${escapeHtml(detail)}人流變化不等於軍事行動，需交叉查證。</span>`;
