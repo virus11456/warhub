@@ -2392,6 +2392,31 @@ function usualNowAverage(shops, now = new Date()) {
   return vals.length ? { avg: Math.round(vals.reduce((a, b) => a + b, 0) / vals.length), n: vals.length } : null;
 }
 
+// 前端保險：超過 90 分鐘的即時人流不當成「現在」（與後端 pizza_traffic.FEED_MAX_AGE 相同）。
+// 後端本來就會讓舊值過期；這裡防的是存檔流程出錯時，舊的即時值被當成現在顯示。只留平常人流。
+const PIZZA_LIVE_MAX_AGE = 90 * 60000;
+function expireStalePizza(json, now = Date.now()) {
+  const shops = Array.isArray(json?.pizza) ? json.pizza : [];
+  const fallback = json?.pizza_summary?.queried_at;
+  let expired = 0;
+  json.pizza = shops.map(s => {
+    if (!s || typeof s.busyness !== 'number') return s;
+    const at = Date.parse(s.recorded_at || fallback);
+    if (Number.isFinite(at) && now - at <= PIZZA_LIVE_MAX_AGE && at - now <= 5 * 60000) return s;
+    expired++;
+    const { live_text, after_hours, ...rest } = s;
+    return { ...rest, busyness: null, is_open: null, status: s.usual_week ? 'baseline_only' : 'unavailable',
+             spike: false, percentage_of_usual: null, spike_magnitude: null };
+  });
+  if (expired && !json.pizza.some(s => s && typeof s.busyness === 'number')) {
+    const sum = json.pizza_summary || {};
+    json.pizza_summary = { ...sum, state: json.pizza.some(s => s?.usual_week) ? 'baseline_only' : sum.state,
+                           level: null, raw_level: null, index: null, live_count: 0, thin: false, confirming: false };
+    json.pizza_index = null;
+  }
+  return expired;
+}
+
 function renderPizzaLevel(json) {
   const sum = json?.pizza_summary || {};
   const lv = document.getElementById('pizza-level'), ix = document.getElementById('pizza-index');
@@ -2782,6 +2807,7 @@ async function fetchRealPizzaData() {
       json.pizza=(json.pizza||[]).map(s=>({...s,busyness:null,is_open:null,status:'unavailable',spike:false,percentage_of_usual:null}));
       json.pizza_summary={...(json.pizza_summary||{}),level:null,index:null};
     }
+    expireStalePizza(json);
     for(const source of ['food','strat']) {
       if(json[source]?.schema_version !== 2) {
         if(json[source])json[source]={...json[source],breadth_up:0,items:(json[source].items||[]).map(i=>({...i,yoy_pct:null,incomplete:true,anomaly:'partial'}))};
