@@ -113,3 +113,9 @@ research/pizza-reviews.json 保存版本化重大行動定義與逐事件審核�
 - 驗證：tests/test_pizza_traffic.py ConfirmAndContextTests、tests/test_frontend.cjs。
 
 2026-12-05 異常紀錄 `pizza_log`（data.json 內，最多 60 筆，LOG_LIMIT）：`pizza_traffic.update_log` 只收 `raw_level` 為 busy／spike 的查詢輪，以 `queried_at`（原觀測時間）為鍵；同一輪重算時取代該筆，並保留 `review`。每筆存 `level`（顯示的等級）、`raw_level`、`index`、`window`、`context`、`live`、`shops`（偏高的店：name／busyness／pct／status）與 `review`（事後核對結果，程式不自動填，預設 null）。`fetch_pizza(..., previous_log)` 的兩個呼叫點都帶入前一份 `pizza_log`；mock 或回傳沒有 log 時，沿用前一份。前台 `renderPizzaLog`：披薩卡「最近異常紀錄」收合區，新的在上，顯示最近 10 筆（台灣時間、華府時間、時段標籤、等級、店家與百分比）。空的時候寫「2026-12-05 起開始記錄」。驗證：tests/test_pizza_traffic.py LogTests、tests/test_frontend.cjs。
+
+2026-12-05 花費控管與舊值修正（使用者同意的優化 1、2）：
+- 舊值修正：Update data 提交前的 `pizza_merge.py apply` 改用 `--newer-only`，遠端披薩讀數（`popular_times` 的 `fetched_at`, `attempted_at`）要「嚴格較新」才套用。原本讀數相同也會套回，導致完整更新已依 FEED_MAX_AGE 過期的即時值被蓋回（12/5 華府 00:10 的 3／0／0 在台灣下午仍顯示為即時）。pizza-live 自己的套用維持「不比遠端舊就套用」。驗證：tests/test_pizza_merge.py。
+- 花費控管 `fetch_data.apify_budget(now, reading)`：讀 data/watchdog.json 的 `apify_usage`（collection_watchdog 改為約每 4 小時讀一次，唯讀免費）。本月進度線 = 0.9 × 上限 × 已過天數／當月天數 + $0.25；花費超過進度線 → `mode=saving`，只跑 `APIFY_PRIORITY_SLOTS_ET`（華府 22、0 時，深夜加權最重），其他時段 `skipped=budget_saving`；達上限 95% → `mode=stop`、`skipped=budget_stop`（列為 source_issue，通知站長）。讀數不是本月的或缺值就不套用，只剩 `APIFY_MONTHLY_RUNS` 上限。結果存 `popular_times.budget {used_usd, limit_usd, pace_usd, projected_usd, mode, checked_at}`；`projected_usd` 是本月平均速度推到月底（前兩天以 2 天計）。
+- 顯示：資料來源頁的披薩說明加上本月已用金額、月底預估與目前模式。披薩卡 `pizzaScheduleNote` 顯示資料已過幾小時與下一次查詢的台灣時間；saving 時只列 22、0 點，stop 時改說暫停到下個月。
+- 驗證：tests/test_popular_times.py BudgetTests／SpendPaceTests、tests/test_frontend.cjs。

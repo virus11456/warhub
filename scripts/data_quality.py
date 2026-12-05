@@ -99,6 +99,13 @@ def source_health(data):
                 status = 'available' if n else 'unavailable'
                 note = f'{n}/{summary.get("total") or len(v or [])} 店有即時人流；未觀測不等同已打烊'
             observed = summary.get('queried_at') if n else None
+            budget = (data.get('popular_times') or {}).get('budget') or {}
+            if isinstance(budget.get('used_usd'), (int, float)) and isinstance(budget.get('limit_usd'), (int, float)):
+                mode = {'saving': '；花費偏快，暫時只查華府晚上 10 點和 12 點',
+                        'stop': '；接近免費額度，暫停查詢到下個月'}.get(budget.get('mode'), '')
+                note += (f'。本月 Apify 已用 ${budget["used_usd"]:.2f}／${budget["limit_usd"]:.0f}'
+                         + (f'，照目前速度月底約 ${budget["projected_usd"]:.2f}' if isinstance(budget.get('projected_usd'), (int, float)) else '')
+                         + mode)
         if key == 'news' and isinstance(data.get('news_sampling'), dict):
             samples = data['news_sampling'].get('by_region') or {}
             fresh = sum(r.get('status') == 'available' for r in samples.values() if isinstance(r, dict))

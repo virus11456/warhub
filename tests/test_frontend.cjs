@@ -152,6 +152,18 @@ assert.ok(!w.regionHeadline({headline:{title:'x',url:'https://e.com',ts},factors
 assert.equal(w.regionHeadline({headline:{title:'x',url:'javascript:alert(1)'}}),'');assert.equal(w.regionHeadline({}),'');
 w.renderPizzaRadar({pizza:[{name:'a',busyness:null}],pizza_summary:{state:'baseline_only'}});
 assert.ok(d.querySelector('#pizza-radar-summary').textContent.includes('目前只有平常人流'));
+assert.ok(d.querySelector('#pizza-radar-summary').textContent.includes('下一次查詢約在台灣時間'));
+// Spend guard: saving keeps only the late-night slots; stop says so instead of a next time.
+w.renderPizzaRadar({pizza:[{name:'a',busyness:null}],pizza_summary:{state:'baseline_only'},popular_times:{budget:{mode:'saving'}}});
+assert.ok(d.querySelector('#pizza-radar-summary').textContent.includes('只在華府晚上 10、12 點查詢'));
+w.renderPizzaRadar({pizza:[{name:'a',busyness:null}],pizza_summary:{state:'baseline_only'},popular_times:{budget:{mode:'stop'}}});
+assert.ok(d.querySelector('#pizza-radar-summary').textContent.includes('暫停到下個月'));
+assert.ok(!d.querySelector('#pizza-radar-summary').textContent.includes('下一次查詢'));
+{const H=[...Array(24).keys()];const ok=n=>({name:n,busyness:50,status:'normal'});
+w.renderPizzaRadar({pizza:[ok('a'),ok('b'),ok('c')],pizza_summary:{state:'ok',queried_at:new Date(Date.now()-75*60000).toISOString()}});
+const t=d.querySelector('#pizza-radar-summary').textContent;assert.ok(t.includes('約 1 小時前的資料'),t);assert.ok(t.includes('下一次查詢'),t);
+assert.equal(w.nextPizzaSlotTw(Date.parse('2026-12-05T15:00:00Z'),[22,0]),'11:00');   // 10:00 ET → 22 ET = 11:00 Taipei
+assert.equal(w.nextPizzaSlotTw(Date.parse('2026-12-05T15:00:00Z')),'07:00');}
 assert.ok(!/PizzINT|pizzint/i.test(d.querySelector('#pizza-card').textContent));}
 // Without live readings the block still shows numbers: usual traffic for this Washington hour, labelled as not live.
 {const w=d.defaultView;const at=new Date('2026-10-29T00:30:00Z');   // Wed 20:30 ET

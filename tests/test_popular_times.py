@@ -154,6 +154,7 @@ class Session:
 class BudgetTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         p = patch.dict('os.environ', {'APIFY_TOKEN': 'apify_api_SECRET'}); p.start(); self.addCleanup(p.stop)
+        w = patch.object(f, 'watchdog_usage', lambda: None); w.start(); self.addCleanup(w.stop)
 
     def due(self):
         p = patch.object(f, 'apify_slot', lambda now, last: (True, 'slot')); p.start(); self.addCleanup(p.stop)
@@ -188,6 +189,46 @@ class BudgetTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r['error'], 'http_402')
         self.assertNotIn('apify_api_SECRET', ''.join(logs.output))
 
+
+    async def test_spend_guard_stops_or_keeps_only_late_night_slots(self):
+        self.due()
+        now = datetime.now(timezone.utc)
+        reading = lambda used: {'used_usd': used, 'limit_usd': 5.0, 'checked_at': now.isoformat()}
+        with patch.object(f, 'watchdog_usage', lambda: reading(4.9)):
+            s = Session()
+            r = await f.fetch_popular_times(s, {})
+        self.assertEqual((r['skipped'], r['budget']['mode'], s.posts), ('budget_stop', 'stop', 0))
+        self.assertEqual(f.pizza_source_issue(r, now)['kind'], 'budget_stop')
+        evening = datetime(2026, 12, 10, 23, 5, tzinfo=timezone.utc)      # 18:05 ET
+        late = datetime(2026, 12, 11, 3, 5, tzinfo=timezone.utc)          # 22:05 ET
+        for at, skipped in ((evening, 'budget_saving'), (late, None)):
+            class Clock(datetime):
+                @classmethod
+                def now(cls, tz=None):
+                    return at
+            usage = {'used_usd': 3.0, 'limit_usd': 5.0, 'checked_at': at.isoformat()}   # pace by the 10th ≈ $1.6
+            with patch.object(f, 'datetime', Clock), patch.object(f, 'watchdog_usage', lambda: usage):
+                s = Session(body=[])
+                if skipped:
+                    r = await f.fetch_popular_times(s, {})
+                else:
+                    with self.assertLogs('warhub', 'WARNING'):
+                        r = await f.fetch_popular_times(s, {})
+            self.assertEqual((r.get('skipped'), r['budget']['mode'], s.posts), (skipped, 'saving', 0 if skipped else 1))
+
+
+class SpendPaceTests(unittest.TestCase):
+    def test_pace_projection_and_stale_reading(self):
+        now = datetime(2026, 12, 5, 15, 0, tzinfo=timezone.utc)
+        b = f.apify_budget(now, {'used_usd': 0.291, 'limit_usd': 5.0, 'checked_at': '2026-12-05T12:46:41+00:00'})
+        self.assertEqual(b['mode'], 'normal')
+        self.assertEqual(b['projected_usd'], 1.95)       # 0.291 × 31 ÷ 4.625 days
+        self.assertEqual(f.apify_budget(now, {'used_usd': 1.5, 'limit_usd': 5.0,
+                                              'checked_at': now.isoformat()})['mode'], 'saving')
+        self.assertIsNone(f.apify_budget(now, {'used_usd': 4.9, 'limit_usd': 5.0,
+                                               'checked_at': '2026-11-30T23:00:00+00:00'}))   # last month's bill
+        self.assertIsNone(f.apify_budget(now, None))
+        self.assertIsNone(f.apify_budget(now, {'used_usd': 'x', 'limit_usd': 5.0, 'checked_at': now.isoformat()}))
 
 
 class HoursRefreshTests(unittest.IsolatedAsyncioTestCase):
