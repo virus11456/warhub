@@ -104,3 +104,10 @@ research/pizza-reviews.json 保存版本化重大行動定義與逐事件審核�
 - 驗證：tests/test_popular_times.py（失敗計數與時段、source_issue 規則、快速更新保存失敗）、tests/test_collection_watchdog.py（提醒頻率、用量提醒每月一次、讀不到不警告）。
 
 2026-12-05 依時段加權的整體判讀（使用者要求：重點是下班後、比平常多，不是單純高峰）：`pizza_traffic.summarize` 依讀數的美東小時分 `window`：`meal`（11–13、17–19 時，權重 0.5）、`late`（22–04 時，1.5）、其他 `evening`（1.0）。`index`＝各店「高於平常的百分點 × 該店讀數時段權重」的平均，上限 100；平常值缺的店不計。`level`：只有 1 家 busy／spike／after_hours 時最多 `busy`；`spike` 需 2 家以上同時偏高，`meal` 時段需 2 家以上 `spike` 或 3 家以上偏高（2025-06-12 晚上 7 點「幾乎每家都比平常忙」的案例屬多店同時）。`hot_count` 記偏高店數。單店 `status`、`spike_events` 與 Telegram 規則（2 家或 EXTREME、連續兩輪）不變。前台：雷達摘要標出用餐尖峰／深夜與判讀原因，只有 1 家時橘色；首頁警報條只在整體 `spike` 時寫「披薩爆單」，整體 `busy` 時寫「披薩店偏忙」。第一次 compass 實測（2026-12-04 18:27 ET，Domino's 200%、其他店正常或冷清）由舊規則的 spike／23.3 改為 busy／11.7。驗證：tests/test_pizza_traffic.py TimeWeightTests、tests/test_frontend.cjs。
+
+2026-12-05 判讀補強（使用者同意研究後的建議 1、2、3、6、7）：
+- 連續兩輪：`pizza_traffic.confirm_level(summary, previous_summary)`。`summarize` 的結果存成 `raw_level`；這一輪達到 `spike`，但上一輪（3 小時內，CONFIRM_GAP）不是 `spike` 時，`level` 改為 `busy`，並標 `confirming=True`。同一輪重算（`queried_at` 相同，例如完整更新接在快速更新之後）沿用 `prev_raw_level`／`prev_queried_at`，判斷不變。`fetch_pizza` 的兩個呼叫點都傳入前一份 `pizza_summary`。Telegram 本來就是兩輪，規則不變。
+- `context`：依讀數的美東日期，`holiday`（美國聯邦假日，`us_federal_holiday`，不處理補假）、`weekend`、`friday_night`（週五 17 點起）。只加註，不改分數。
+- `thin`：有即時值的店 1～2 家（THIN_LIVE=3）。前台不寫「正常」，改為「資料不足」與「家數太少，還不能說一切正常」。
+- `data_quality` 標籤改為「Google 熱門時段（披薩店）」「酒吧人流」；酒吧 `not_configured` 的說明改為「為節省費用不查即時人流；網頁依 Google 營業時間顯示是否營業」。
+- 驗證：tests/test_pizza_traffic.py ConfirmAndContextTests、tests/test_frontend.cjs。

@@ -1,10 +1,10 @@
 """Public source status. Fetch time is not a claim about observation freshness."""
 from datetime import datetime, timezone
 
-LABELS = {'kalshi':'Kalshi', 'pizza':'BestTime 披薩', 'polymarket':'Polymarket', 'aviation':'ADS-B', 'firms':'NASA FIRMS',
+LABELS = {'kalshi':'Kalshi', 'pizza':'Google 熱門時段（披薩店）', 'polymarket':'Polymarket', 'aviation':'ADS-B', 'firms':'NASA FIRMS',
           'gdelt':'GDELT', 'notams':'FAA NOTAM', 'wikipedia':'Wikipedia', 'news':'Google News',
           'tw_news':'台海新聞', 'nuclear_seismic':'USGS', 'eonet':'NASA EONET', 'finance':'Yahoo Finance',
-          'food':'Comtrade 糧食', 'strat':'Comtrade 物資', 'usda':'USDA ESR', 'bars':'BestTime', 'fred':'FRED'}
+          'food':'Comtrade 糧食', 'strat':'Comtrade 物資', 'usda':'USDA ESR', 'bars':'酒吧人流', 'fred':'FRED'}
 
 def _oldest_observed(records):
     """Oldest observation among fresh records: the conservative age of a multi-region source."""
@@ -105,7 +105,8 @@ def source_health(data):
             status = 'available' if fresh == 5 else 'partial' if fresh else 'stale' if v else 'unavailable'
             note = f'{fresh}/5 地區取得新資料；舊值不計分'
         if key == 'bars' and isinstance(v, dict) and v.get('available') is False and v.get('setup_needed'):
-            status, note = 'not_configured', '尚未建檔（需手動執行 BestTime 建檔）'
+            # Since 2026-12-04 bars are not queried live (cost); the page shows their opening hours instead.
+            status, note = 'not_configured', '為節省費用不查即時人流；網頁依 Google 營業時間顯示是否營業'
         elif key == 'bars' and isinstance(v, dict) and v.get('available') is False and v.get('off_hours'):
             status = 'waiting'  # 尚未到美東 16–24 時查詢窗口：排程內等待，不是故障
         if reused:
