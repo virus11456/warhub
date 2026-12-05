@@ -270,8 +270,36 @@ def build_shops(live: dict, venues: dict, previous_shops, now: datetime, queried
     return shops
 
 
+# Time of the reading decides how much an above-usual shop counts. Meal rushes are busy anyway and
+# noisy; late night is normally quiet, so a crowd there means more. (ET clock hour of the reading.)
+MEAL_HOURS = set(range(11, 14)) | set(range(17, 20))
+LATE_HOURS = {22, 23, 0, 1, 2, 3, 4}
+WINDOW_WEIGHT = {"meal": 0.5, "evening": 1.0, "late": 1.5}
+
+
+def reading_window(when: datetime | None) -> str | None:
+    """'meal' | 'late' | 'evening' (any other hour) for the ET hour of a reading; None without a time."""
+    if when is None:
+        return None
+    hour = when.astimezone(ET).hour
+    return "meal" if hour in MEAL_HOURS else "late" if hour in LATE_HOURS else "evening"
+
+
+def _parse_at(value):
+    try:
+        at = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    return at if at.tzinfo else None
+
+
 def summarize(shops: list[dict], venues: dict, queried: bool, now: datetime) -> dict:
-    """Block-level reading and the WPI pizza factor (None unless at least two shops can be compared)."""
+    """Block-level reading and the WPI pizza factor (None unless at least two shops can be compared).
+
+    One shop alone is at most "busy": a single crowded shop can be a party or a promotion. "spike" needs
+    at least two shops clearly above their usual hour, and during a meal rush at least two real spikes.
+    The index weighs each shop's excess by the time of its reading (WINDOW_WEIGHT).
+    """
     live = [s for s in shops if s.get("busyness") is not None]
     compared = [s for s in live if s.get("percentage_of_usual") is not None]
     busy = [s for s in live if s["status"] in ("busy", "after_hours")]
@@ -285,19 +313,26 @@ def summarize(shops: list[dict], venues: dict, queried: bool, now: datetime) -> 
         state = "off_hours"
     else:
         state = "no_live"
+    queried_at = (max((s["recorded_at"] for s in live if s.get("recorded_at")), default=None) if live
+                  else now.isoformat() if queried else None)
+    window = reading_window(_parse_at(queried_at) or now) if live else None
+    hot = len(busy) + len(spikes)
     level = None
     if live:
-        level = "spike" if spikes or len(busy) >= 2 else "busy" if busy else "normal"
+        enough = len(spikes) >= 2 if window == "meal" else hot >= 2
+        level = "spike" if enough else "busy" if hot else "normal"
     index = None
     if len(compared) >= 2:
-        index = round(min(100.0, sum(max(0, s["percentage_of_usual"] - 100) for s in compared) / len(compared)), 1)
+        def weight(s):
+            return WINDOW_WEIGHT.get(reading_window(_parse_at(s.get("recorded_at")) or now), 1.0)
+        index = round(min(100.0, sum(max(0, s["percentage_of_usual"] - 100) * weight(s) for s in compared)
+                          / len(compared)), 1)
     return {
-        "state": state, "level": level, "index": index,
+        "state": state, "level": level, "index": index, "window": window, "hot_count": hot,
         "live_count": len(live), "total": len(shops), "ready_venues": ready,
         "busy": [s["name"] for s in busy], "spikes": [s["name"] for s in spikes],
         "after_hours": [s["name"] for s in live if s.get("after_hours")],
-        "queried_at": max((s["recorded_at"] for s in live if s.get("recorded_at")), default=None) if live
-                      else now.isoformat() if queried else None,
+        "queried_at": queried_at,
     }
 
 

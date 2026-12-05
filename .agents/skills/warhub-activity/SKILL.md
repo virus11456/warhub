@@ -102,3 +102,5 @@ research/pizza-reviews.json 保存版本化重大行動定義與逐事件審核�
 - 前台披薩卡有 source_issue 時顯示橘色「即時人流來源暫時異常，目前沒有即時數字」與開始時間（台灣時間），說明灰色長條是平常人潮；不顯示假數字。
 - `scripts/collection_watchdog.py`（pizza-live 每輪執行）`check_pizza`：source_issue 出現時以 Telegram 私訊站長，新種類或新開始時間立刻送，同一問題每 12 小時最多一次；問題消失就清除。約每 20 小時讀一次 Apify `GET /v2/users/me/limits`（唯讀、不花錢）存到 data/watchdog.json `apify_usage`，本月用量 ≥80% 時每月提醒一次。讀不到用量不算警告。`WARHUB_NO_NOTIFY` 關閉訊息。
 - 驗證：tests/test_popular_times.py（失敗計數與時段、source_issue 規則、快速更新保存失敗）、tests/test_collection_watchdog.py（提醒頻率、用量提醒每月一次、讀不到不警告）。
+
+2026-12-05 依時段加權的整體判讀（使用者要求：重點是下班後、比平常多，不是單純高峰）：`pizza_traffic.summarize` 依讀數的美東小時分 `window`：`meal`（11–13、17–19 時，權重 0.5）、`late`（22–04 時，1.5）、其他 `evening`（1.0）。`index`＝各店「高於平常的百分點 × 該店讀數時段權重」的平均，上限 100；平常值缺的店不計。`level`：只有 1 家 busy／spike／after_hours 時最多 `busy`；`spike` 需 2 家以上同時偏高，`meal` 時段需 2 家以上 `spike`。`hot_count` 記偏高店數。單店 `status`、`spike_events` 與 Telegram 規則（2 家或 EXTREME、連續兩輪）不變。前台：雷達摘要標出用餐尖峰／深夜與判讀原因，只有 1 家時橘色；首頁警報條只在整體 `spike` 時寫「披薩爆單」，整體 `busy` 時寫「披薩店偏忙」。第一次 compass 實測（2026-12-04 18:27 ET，Domino's 200%、其他店正常或冷清）由舊規則的 spike／23.3 改為 busy／11.7。驗證：tests/test_pizza_traffic.py TimeWeightTests、tests/test_frontend.cjs。

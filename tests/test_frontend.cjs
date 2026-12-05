@@ -75,7 +75,12 @@ const none=R({pizza:two,pizza_summary:{state:'no_live',queried_at:'2026-10-29T00
 assert.ok(none.includes('2 家店都沒有即時人流')&&none.includes('20:10')&&none.includes('不等於店家打烊'));
 assert.ok(!/PizzINT|pizzint/i.test(d.querySelector('#pizza-card').textContent));
 const hot=R({pizza:[{name:'a',busyness:80,percentage_of_usual:180,status:'spike'},{name:'b',busyness:30,percentage_of_usual:90,status:'normal'}],pizza_summary:{state:'ok'}});
-assert.ok(hot.textContent.includes('1 家店人流高於平常（最高為平常的 180%）'));assert.ok(hot.classList.contains('hot'));}
+assert.ok(hot.textContent.includes('1 家店人流高於平常（最高為平常的 180%）'));assert.ok(hot.classList.contains('warn'),'one shop alone is not a block-wide rush');
+assert.ok(hot.textContent.includes('只有 1 家偏高'));
+const meal=R({pizza:[{name:'a',busyness:80,percentage_of_usual:220,status:'spike'},{name:'b',busyness:70,percentage_of_usual:210,status:'spike'}],pizza_summary:{state:'ok',level:'spike',window:'meal'}});
+assert.ok(meal.classList.contains('hot')&&meal.textContent.includes('用餐尖峰時段，2 家店')&&meal.textContent.includes('打五折'));
+const late=R({pizza:[{name:'a',busyness:60,percentage_of_usual:160,status:'busy'},{name:'b',busyness:50,percentage_of_usual:170,status:'busy'}],pizza_summary:{state:'ok',level:'spike',window:'late'}});
+assert.ok(late.textContent.includes('深夜時段，2 家店')&&late.textContent.includes('1.5 倍'));}
 // Level, index and bars: a missing index is not shown as 0.
 {const w=d.defaultView;w.renderPizzaBlock({pizza:[],pizza_summary:{level:'busy',index:0},bars:{available:true,emptiness:30,avg_delta:-30,open_count:3,total:4}});
 assert.equal(d.querySelector('#pizza-level').textContent,'偏忙');assert.ok(d.querySelector('#pizza-index').textContent.includes('異常指數 0 / 100'));

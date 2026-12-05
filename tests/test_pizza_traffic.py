@@ -80,12 +80,51 @@ class ShopTests(unittest.TestCase):
         shops = pt.build_shops({two[0]: {'live_available': True, 'live_busyness': 60},
                                 two[1]: {'live_available': True, 'live_busyness': 30}}, venues(*two), None, NOW, True)
         s = pt.summarize(shops, venues(*two), True, NOW)
-        self.assertEqual((s['state'], s['level'], s['index'], s['live_count']), ('ok', 'spike', 50.0, 2))
+        # one shop at 200% alone is "busy", not a block-wide spike
+        self.assertEqual((s['state'], s['level'], s['index'], s['live_count']), ('ok', 'busy', 50.0, 2))
+        self.assertEqual((s['window'], s['hot_count']), ('evening', 1))
         one = pt.summarize(shops[:1], venues(two[0]), True, NOW)
         self.assertIsNone(one['index'])
         self.assertEqual(pt.summarize([], {}, True, NOW)['state'], 'setup_needed')
         self.assertEqual(pt.summarize([], venues(NAME), False, NOW)['state'], 'off_hours')
         self.assertEqual(pt.spike_events(shops)[0]['place_name'], two[0])
+
+
+class TimeWeightTests(unittest.TestCase):
+    def shop(self, name, pct, status, at):
+        return {'name': name, 'busyness': 50, 'percentage_of_usual': pct, 'status': status, 'recorded_at': at.isoformat()}
+
+    def test_window_by_us_eastern_hour(self):
+        et = lambda h: datetime(2026, 12, 4, h, 30, tzinfo=pt.ET)
+        self.assertEqual([pt.reading_window(et(h)) for h in (12, 18, 20, 21, 22, 0, 4, 9)],
+                         ['meal', 'meal', 'evening', 'evening', 'late', 'late', 'late', 'evening'])
+        self.assertIsNone(pt.reading_window(None))
+
+    def test_meal_rush_discounts_and_needs_two_real_spikes(self):
+        at = datetime(2026, 12, 4, 18, 28, tzinfo=pt.ET)
+        shops = [self.shop('A', 200, 'spike', at), self.shop('B', 160, 'busy', at), self.shop('C', 100, 'normal', at)]
+        s = pt.summarize(shops, {}, True, at)
+        self.assertEqual((s['window'], s['level'], s['hot_count']), ('meal', 'busy', 2))
+        self.assertEqual(s['index'], round((100 + 60) * 0.5 / 3, 1))
+        shops[1] = self.shop('B', 210, 'spike', at)
+        self.assertEqual(pt.summarize(shops, {}, True, at)['level'], 'spike')
+
+    def test_late_night_weighs_more_and_two_hot_shops_make_a_spike(self):
+        at = datetime(2026, 12, 4, 23, 5, tzinfo=pt.ET)
+        shops = [self.shop('A', 160, 'busy', at), self.shop('B', 170, 'after_hours', at), self.shop('C', 90, 'quiet', at)]
+        s = pt.summarize(shops, {}, True, at)
+        self.assertEqual((s['window'], s['level'], s['hot_count']), ('late', 'spike', 2))
+        self.assertEqual(s['index'], round((60 + 70) * 1.5 / 3, 1))
+        many = [self.shop(str(i), 300, 'spike', at) for i in range(3)]
+        self.assertEqual(pt.summarize(many, {}, True, at)['index'], 100.0)
+
+    def test_first_compass_run_reads_busy_not_spike(self):
+        # 2026-12-04 18:27 ET: only Domino's doubled its usual hour during the dinner rush
+        at = datetime(2026, 12, 4, 23, 27, tzinfo=timezone.utc)
+        rows = [('Domino', 200, 'spike'), ('We', 112, 'normal'), ('District', 128, 'normal'),
+                ('Papa', 100, 'normal'), ('Extreme', 61, 'normal'), ('Pizzato', 20, 'quiet')]
+        s = pt.summarize([self.shop(n, p, st, at) for n, p, st in rows], {}, True, at)
+        self.assertEqual((s['level'], s['window'], s['index']), ('busy', 'meal', 11.7))
 
 
 class FeedTests(unittest.TestCase):
