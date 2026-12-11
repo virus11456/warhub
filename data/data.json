@@ -1838,9 +1838,9 @@
     {
       "name": "We, The Pizza",
       "busyness": null,
-      "is_open": null,
-      "status": "baseline_only",
-      "usual_now": 45,
+      "is_open": false,
+      "status": "closed",
+      "usual_now": 0,
       "percentage_of_usual": null,
       "spike": false,
       "spike_magnitude": null,
@@ -2044,18 +2044,14 @@
     },
     {
       "name": "Pizzato Pizza",
-      "busyness": null,
-      "is_open": null,
-      "status": "baseline_only",
-      "usual_now": 42,
-      "percentage_of_usual": null,
+      "busyness": 100,
+      "is_open": true,
+      "status": "busy",
+      "usual_now": 52,
+      "percentage_of_usual": 192,
       "spike": false,
       "spike_magnitude": null,
       "hourly_24h": [
-        {
-          "at": "2026-12-10T03:33:32.818129+00:00",
-          "v": 87
-        },
         {
           "at": "2026-12-10T05:08:57.709356+00:00",
           "v": 49
@@ -2067,6 +2063,10 @@
         {
           "at": "2026-12-11T01:22:57.929371+00:00",
           "v": 0
+        },
+        {
+          "at": "2026-12-11T03:52:08.720906+00:00",
+          "v": 100
         }
       ],
       "usual_week": {
@@ -2254,29 +2254,30 @@
         ]
       },
       "address": "2632 N Pershing Dr, Arlington, VA 22201",
-      "data_source": "none",
-      "recorded_at": null
+      "data_source": "apify",
+      "live_text": "Busier than usual",
+      "recorded_at": "2026-12-11T03:52:08.720906+00:00"
     },
     {
       "name": "Papa Johns Pizza",
-      "busyness": null,
-      "is_open": null,
-      "status": "baseline_only",
-      "usual_now": 22,
-      "percentage_of_usual": null,
-      "spike": false,
-      "spike_magnitude": null,
+      "busyness": 100,
+      "is_open": true,
+      "status": "spike",
+      "usual_now": 37,
+      "percentage_of_usual": 270,
+      "spike": true,
+      "spike_magnitude": "EXTREME",
       "hourly_24h": [
-        {
-          "at": "2026-12-10T03:33:32.818129+00:00",
-          "v": 30
-        },
         {
           "at": "2026-12-10T23:44:35.722005+00:00",
           "v": 0
         },
         {
           "at": "2026-12-11T01:22:57.929371+00:00",
+          "v": 100
+        },
+        {
+          "at": "2026-12-11T03:52:08.720906+00:00",
           "v": 100
         }
       ],
@@ -2465,26 +2466,27 @@
         ]
       },
       "address": "1014 S Glebe Rd, Arlington, VA 22204",
-      "data_source": "none",
-      "recorded_at": null
+      "data_source": "apify",
+      "live_text": "Busier than usual",
+      "recorded_at": "2026-12-11T03:52:08.720906+00:00"
     },
     {
       "name": "Domino's Pizza (Pentagon Closest)",
-      "busyness": null,
-      "is_open": null,
-      "status": "baseline_only",
-      "usual_now": 40,
-      "percentage_of_usual": null,
+      "busyness": 20,
+      "is_open": true,
+      "status": "normal",
+      "usual_now": 30,
+      "percentage_of_usual": 67,
       "spike": false,
       "spike_magnitude": null,
       "hourly_24h": [
         {
-          "at": "2026-12-10T03:33:32.818129+00:00",
-          "v": 100
-        },
-        {
           "at": "2026-12-10T23:44:35.722005+00:00",
           "v": 5
+        },
+        {
+          "at": "2026-12-11T03:52:08.720906+00:00",
+          "v": 20
         }
       ],
       "usual_week": {
@@ -2672,15 +2674,16 @@
         ]
       },
       "address": "2602 Columbia Pike, Arlington, VA 22204",
-      "data_source": "none",
-      "recorded_at": null
+      "data_source": "apify",
+      "live_text": "Not busy",
+      "recorded_at": "2026-12-11T03:52:08.720906+00:00"
     },
     {
       "name": "Extreme Pizza",
       "busyness": null,
-      "is_open": null,
-      "status": "baseline_only",
-      "usual_now": 71,
+      "is_open": false,
+      "status": "closed",
+      "usual_now": 0,
       "percentage_of_usual": null,
       "spike": false,
       "spike_magnitude": null,
@@ -2884,18 +2887,14 @@
     },
     {
       "name": "District Pizza Palace",
-      "busyness": null,
-      "is_open": null,
-      "status": "baseline_only",
-      "usual_now": 45,
-      "percentage_of_usual": null,
+      "busyness": 0,
+      "is_open": true,
+      "status": "quiet",
+      "usual_now": 38,
+      "percentage_of_usual": 0,
       "spike": false,
       "spike_magnitude": null,
       "hourly_24h": [
-        {
-          "at": "2026-12-10T03:33:32.818129+00:00",
-          "v": 100
-        },
         {
           "at": "2026-12-10T23:44:35.722005+00:00",
           "v": 100
@@ -2903,6 +2902,10 @@
         {
           "at": "2026-12-11T01:22:57.929371+00:00",
           "v": 96
+        },
+        {
+          "at": "2026-12-11T03:52:08.720906+00:00",
+          "v": 0
         }
       ],
       "usual_week": {
@@ -3090,33 +3093,47 @@
         ]
       },
       "address": "2325 S Eads St, Arlington, VA 22202",
-      "data_source": "none",
-      "recorded_at": null
+      "data_source": "apify",
+      "live_text": "Less busy than usual",
+      "recorded_at": "2026-12-11T03:52:08.720906+00:00"
     }
   ],
   "pizza_summary": {
-    "state": "baseline_only",
-    "level": null,
-    "index": null,
-    "window": null,
-    "hot_count": 0,
+    "state": "ok",
+    "level": "busy",
+    "index": 98.2,
+    "window": "late",
+    "hot_count": 2,
     "context": null,
     "thin": false,
-    "live_count": 0,
+    "live_count": 4,
     "total": 6,
     "ready_venues": 0,
-    "busy": [],
-    "spikes": [],
+    "busy": [
+      "Pizzato Pizza"
+    ],
+    "spikes": [
+      "Papa Johns Pizza"
+    ],
     "after_hours": [],
-    "queried_at": "2026-12-11T02:55:22.020929+00:00",
-    "raw_level": null,
-    "prev_raw_level": "spike",
-    "prev_queried_at": "2026-12-11T01:22:57.929371+00:00",
+    "queried_at": "2026-12-11T03:52:08.720906+00:00",
+    "raw_level": "spike",
+    "prev_raw_level": null,
+    "prev_queried_at": "2026-12-11T02:55:22.020929+00:00",
+    "confirming": true,
     "feed_live": 0,
-    "apify_live": 0
+    "apify_live": 4
   },
-  "pizza_index": null,
-  "pizza_events": [],
+  "pizza_index": 98.2,
+  "pizza_events": [
+    {
+      "place_name": "Papa Johns Pizza",
+      "spike_magnitude": "EXTREME",
+      "percentage_of_usual": 270,
+      "at": "2026-12-11T03:52:08.720906+00:00",
+      "minutes_ago": 0
+    }
+  ],
   "pizza_log": [
     {
       "at": "2026-12-06T01:19:08.445554+00:00",
@@ -41933,8 +41950,7 @@
   },
   "bars": {
     "available": false,
-    "setup_needed": true,
-    "reason": "尚未在 BestTime 建檔",
+    "reason": "未設定 BESTTIME_API_KEY",
     "bars": []
   },
   "popular_times": {
@@ -42124,9 +42140,9 @@
             100
           ]
         },
-        "live": 0,
-        "recorded_at": "2026-12-11T01:22:57.929371+00:00",
-        "live_text": "Less busy than usual",
+        "live": 100,
+        "recorded_at": "2026-12-11T03:52:08.720906+00:00",
+        "live_text": "Busier than usual",
         "closed": false,
         "source": "apify"
       },
@@ -42315,10 +42331,10 @@
             0
           ]
         },
-        "live": 0,
-        "recorded_at": "2026-12-11T01:22:57.929371+00:00",
-        "live_text": "Less busy than usual",
-        "closed": false,
+        "live": null,
+        "recorded_at": "2026-12-11T03:52:08.720906+00:00",
+        "live_text": null,
+        "closed": true,
         "source": "apify"
       },
       "Domino's Pizza (Pentagon Closest)": {
@@ -42506,9 +42522,200 @@
             45
           ]
         },
-        "live": null,
-        "recorded_at": "2026-12-11T01:22:57.929371+00:00",
-        "live_text": null,
+        "live": 20,
+        "recorded_at": "2026-12-11T03:52:08.720906+00:00",
+        "live_text": "Not busy",
+        "closed": false,
+        "source": "apify"
+      },
+      "District Pizza Palace": {
+        "usual_week": {
+          "0": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0,
+            0,
+            0,
+            0,
+            0,
+            29,
+            41,
+            38,
+            51,
+            54,
+            45,
+            41,
+            48,
+            67,
+            70,
+            74,
+            64,
+            35
+          ],
+          "1": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0,
+            0,
+            0,
+            0,
+            0,
+            35,
+            45,
+            67,
+            74,
+            74,
+            64,
+            54,
+            51,
+            45,
+            54,
+            51,
+            54,
+            35
+          ],
+          "2": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0,
+            0,
+            0,
+            0,
+            0,
+            22,
+            22,
+            41,
+            48,
+            67,
+            70,
+            83,
+            74,
+            64,
+            51,
+            45,
+            38,
+            32
+          ],
+          "3": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0,
+            0,
+            0,
+            0,
+            0,
+            32,
+            38,
+            45,
+            51,
+            48,
+            38,
+            32,
+            41,
+            48,
+            61,
+            48,
+            38,
+            32
+          ],
+          "4": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0,
+            0,
+            0,
+            0,
+            0,
+            41,
+            45,
+            45,
+            38,
+            32,
+            32,
+            38,
+            61,
+            54,
+            51,
+            45,
+            38,
+            25
+          ],
+          "5": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0,
+            0,
+            0,
+            0,
+            0,
+            48,
+            48,
+            54,
+            58,
+            51,
+            41,
+            51,
+            54,
+            74,
+            93,
+            100,
+            96,
+            77
+          ],
+          "6": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0,
+            0,
+            0,
+            0,
+            0,
+            22,
+            35,
+            54,
+            67,
+            58,
+            64,
+            70,
+            83,
+            93,
+            74,
+            61,
+            64,
+            77
+          ]
+        },
+        "live": 0,
+        "recorded_at": "2026-12-11T03:52:08.720906+00:00",
+        "live_text": "Less busy than usual",
         "closed": false,
         "source": "apify"
       },
@@ -42698,198 +42905,7 @@
           ]
         },
         "live": 100,
-        "recorded_at": "2026-12-11T01:22:57.929371+00:00",
-        "live_text": "Busier than usual",
-        "closed": false,
-        "source": "apify"
-      },
-      "District Pizza Palace": {
-        "usual_week": {
-          "0": [
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            0,
-            0,
-            0,
-            0,
-            0,
-            29,
-            41,
-            38,
-            51,
-            54,
-            45,
-            41,
-            48,
-            67,
-            70,
-            74,
-            64,
-            35
-          ],
-          "1": [
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            0,
-            0,
-            0,
-            0,
-            0,
-            35,
-            45,
-            67,
-            74,
-            74,
-            64,
-            54,
-            51,
-            45,
-            54,
-            51,
-            54,
-            35
-          ],
-          "2": [
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            0,
-            0,
-            0,
-            0,
-            0,
-            22,
-            22,
-            41,
-            48,
-            67,
-            70,
-            83,
-            74,
-            64,
-            51,
-            45,
-            38,
-            32
-          ],
-          "3": [
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            0,
-            0,
-            0,
-            0,
-            0,
-            32,
-            38,
-            45,
-            51,
-            48,
-            38,
-            32,
-            41,
-            48,
-            61,
-            48,
-            38,
-            32
-          ],
-          "4": [
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            0,
-            0,
-            0,
-            0,
-            0,
-            41,
-            45,
-            45,
-            38,
-            32,
-            32,
-            38,
-            61,
-            54,
-            51,
-            45,
-            38,
-            25
-          ],
-          "5": [
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            0,
-            0,
-            0,
-            0,
-            0,
-            48,
-            48,
-            54,
-            58,
-            51,
-            41,
-            51,
-            54,
-            74,
-            93,
-            100,
-            96,
-            77
-          ],
-          "6": [
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            0,
-            0,
-            0,
-            0,
-            0,
-            22,
-            35,
-            54,
-            67,
-            58,
-            64,
-            70,
-            83,
-            93,
-            74,
-            61,
-            64,
-            77
-          ]
-        },
-        "live": 96,
-        "recorded_at": "2026-12-11T01:22:57.929371+00:00",
+        "recorded_at": "2026-12-11T03:52:08.720906+00:00",
         "live_text": "Busier than usual",
         "closed": false,
         "source": "apify"
@@ -43079,31 +43095,30 @@
             0
           ]
         },
-        "live": 66,
-        "recorded_at": "2026-12-11T01:22:57.929371+00:00",
-        "live_text": "A little busy",
-        "closed": false,
+        "live": null,
+        "recorded_at": "2026-12-11T03:52:08.720906+00:00",
+        "live_text": null,
+        "closed": true,
         "source": "apify"
       }
     },
     "usage": {
       "month": "2026-12",
-      "runs": 24,
+      "runs": 25,
       "actor": "compass~crawler-google-places"
     },
-    "fetched_at": "2026-12-11T01:22:57.929371+00:00",
-    "attempted_at": "2026-12-11T01:22:57.929371+00:00",
+    "fetched_at": "2026-12-11T03:52:08.720906+00:00",
+    "attempted_at": "2026-12-11T03:52:08.720906+00:00",
+    "window": "slot",
     "errors_in_row": 0,
-    "window": "off_slot",
     "budget": {
       "used_usd": 0.979,
       "limit_usd": 5.0,
-      "pace_usd": 1.72,
-      "projected_usd": 3.0,
+      "pace_usd": 1.73,
+      "projected_usd": 2.99,
       "mode": "normal",
       "checked_at": "2026-12-11T01:23:07.046198+00:00"
-    },
-    "skipped": "off_slot"
+    }
   },
   "venue_hours": {
     "fetched_at": "2026-12-01T04:59:33.746704+00:00",
@@ -48956,14 +48971,8 @@
       "ukraine": "2026-12-03T07:56:22.769110+00:00"
     },
     "region_pending": {},
-    "pizza_pending": {
-      "since": "2026-12-11T01:23:06.935058+00:00",
-      "shops": [
-        "Papa Johns Pizza",
-        "District Pizza Palace"
-      ]
-    },
-    "pizza_alerted": "2026-12-09T04:55:42.979683+00:00",
+    "pizza_pending": null,
+    "pizza_alerted": "2026-12-11T03:52:16.274925+00:00",
     "war_odds_pending": {},
     "war_odds_alerted": {},
     "digest_receipts": {
@@ -48981,5 +48990,6 @@
         "93904c1d1cddd51347c917a536caa16bf08fd38c60ade385b934cd7e97b4a398": true
       }
     }
-  }
+  },
+  "pizza_updated_at": "2026-12-11T03:52:16.267427+00:00"
 }
