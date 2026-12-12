@@ -1841,7 +1841,7 @@
       "busyness": null,
       "is_open": false,
       "status": "closed",
-      "usual_now": 0,
+      "usual_now": null,
       "percentage_of_usual": null,
       "spike": false,
       "spike_magnitude": null,
@@ -2045,11 +2045,11 @@
     },
     {
       "name": "Pizzato Pizza",
-      "busyness": 0,
+      "busyness": 33,
       "is_open": true,
-      "status": "quiet",
-      "usual_now": 81,
-      "percentage_of_usual": 0,
+      "status": "normal",
+      "usual_now": 50,
+      "percentage_of_usual": 66,
       "spike": false,
       "spike_magnitude": null,
       "hourly_24h": [
@@ -2068,6 +2068,10 @@
         {
           "at": "2026-12-12T03:30:05.352205+00:00",
           "v": 0
+        },
+        {
+          "at": "2026-12-12T05:08:06.106435+00:00",
+          "v": 33
         }
       ],
       "usual_week": {
@@ -2256,18 +2260,18 @@
       },
       "address": "2632 N Pershing Dr, Arlington, VA 22201",
       "data_source": "apify",
-      "live_text": "Less busy than usual",
-      "recorded_at": "2026-12-12T03:30:05.352205+00:00"
+      "live_text": "Not too busy",
+      "recorded_at": "2026-12-12T05:08:06.106435+00:00"
     },
     {
       "name": "Papa Johns Pizza",
-      "busyness": 0,
+      "busyness": 64,
       "is_open": true,
-      "status": "quiet",
-      "usual_now": 20,
-      "percentage_of_usual": 0,
-      "spike": false,
-      "spike_magnitude": null,
+      "status": "spike",
+      "usual_now": 17,
+      "percentage_of_usual": 376,
+      "spike": true,
+      "spike_magnitude": "EXTREME",
       "hourly_24h": [
         {
           "at": "2026-12-11T23:06:28.051440+00:00",
@@ -2280,6 +2284,10 @@
         {
           "at": "2026-12-12T03:30:05.352205+00:00",
           "v": 0
+        },
+        {
+          "at": "2026-12-12T05:08:06.106435+00:00",
+          "v": 64
         }
       ],
       "usual_week": {
@@ -2468,16 +2476,16 @@
       },
       "address": "1014 S Glebe Rd, Arlington, VA 22204",
       "data_source": "apify",
-      "live_text": "Less busy than usual",
-      "recorded_at": "2026-12-12T03:30:05.352205+00:00"
+      "live_text": "A little busy",
+      "recorded_at": "2026-12-12T05:08:06.106435+00:00"
     },
     {
       "name": "Domino's Pizza (Pentagon Closest)",
-      "busyness": 100,
+      "busyness": 0,
       "is_open": true,
-      "status": "normal",
-      "usual_now": 77,
-      "percentage_of_usual": 130,
+      "status": "quiet",
+      "usual_now": 61,
+      "percentage_of_usual": 0,
       "spike": false,
       "spike_magnitude": null,
       "hourly_24h": [
@@ -2492,6 +2500,10 @@
         {
           "at": "2026-12-12T03:30:05.352205+00:00",
           "v": 100
+        },
+        {
+          "at": "2026-12-12T05:08:06.106435+00:00",
+          "v": 0
         }
       ],
       "usual_week": {
@@ -2680,15 +2692,15 @@
       },
       "address": "2602 Columbia Pike, Arlington, VA 22204",
       "data_source": "apify",
-      "live_text": "As busy as it gets",
-      "recorded_at": "2026-12-12T03:30:05.352205+00:00"
+      "live_text": "Less busy than usual",
+      "recorded_at": "2026-12-12T05:08:06.106435+00:00"
     },
     {
       "name": "Extreme Pizza",
-      "busyness": 59,
-      "is_open": true,
-      "status": "normal",
-      "usual_now": 0,
+      "busyness": null,
+      "is_open": false,
+      "status": "closed",
+      "usual_now": null,
       "percentage_of_usual": null,
       "spike": false,
       "spike_magnitude": null,
@@ -2891,17 +2903,16 @@
         ]
       },
       "address": "1419 S Fern St, Arlington, VA 22202",
-      "data_source": "apify",
-      "live_text": "A little busy",
-      "recorded_at": "2026-12-12T03:30:05.352205+00:00"
+      "data_source": "none",
+      "recorded_at": null
     },
     {
       "name": "District Pizza Palace",
-      "busyness": 100,
-      "is_open": true,
-      "status": "busy",
-      "usual_now": 63,
-      "percentage_of_usual": 159,
+      "busyness": null,
+      "is_open": false,
+      "status": "closed",
+      "usual_now": null,
+      "percentage_of_usual": null,
       "spike": false,
       "spike_magnitude": null,
       "hourly_24h": [
@@ -3103,36 +3114,43 @@
         ]
       },
       "address": "2325 S Eads St, Arlington, VA 22202",
-      "data_source": "apify",
-      "live_text": "As busy as it gets",
-      "recorded_at": "2026-12-12T03:30:05.352205+00:00"
+      "data_source": "none",
+      "recorded_at": null
     }
   ],
   "pizza_summary": {
     "state": "ok",
     "level": "busy",
-    "index": 33.4,
+    "index": 100.0,
     "window": "late",
     "hot_count": 1,
-    "context": "friday_night",
+    "context": "weekend",
     "thin": false,
-    "live_count": 5,
+    "live_count": 3,
     "total": 6,
     "ready_venues": 0,
-    "busy": [
-      "District Pizza Palace"
+    "busy": [],
+    "spikes": [
+      "Papa Johns Pizza"
     ],
-    "spikes": [],
     "after_hours": [],
-    "queried_at": "2026-12-12T03:30:05.352205+00:00",
+    "queried_at": "2026-12-12T05:08:06.106435+00:00",
     "raw_level": "busy",
     "prev_raw_level": "busy",
-    "prev_queried_at": "2026-12-12T01:37:11.087591+00:00",
+    "prev_queried_at": "2026-12-12T03:30:05.352205+00:00",
     "feed_live": 0,
-    "apify_live": 5
+    "apify_live": 3
   },
-  "pizza_index": 33.4,
-  "pizza_events": [],
+  "pizza_index": 100.0,
+  "pizza_events": [
+    {
+      "place_name": "Papa Johns Pizza",
+      "spike_magnitude": "EXTREME",
+      "percentage_of_usual": 376,
+      "at": "2026-12-12T05:08:06.106435+00:00",
+      "minutes_ago": 0
+    }
+  ],
   "pizza_log": [
     {
       "at": "2026-12-06T01:19:08.445554+00:00",
@@ -42143,8 +42161,7 @@
   },
   "bars": {
     "available": false,
-    "setup_needed": true,
-    "reason": "尚未在 BestTime 建檔",
+    "reason": "未設定 BESTTIME_API_KEY",
     "bars": []
   },
   "popular_times": {
@@ -42335,7 +42352,7 @@
           ]
         },
         "live": null,
-        "recorded_at": "2026-12-12T03:30:05.352205+00:00",
+        "recorded_at": "2026-12-12T05:08:06.106435+00:00",
         "live_text": null,
         "closed": true,
         "source": "apify"
@@ -42525,9 +42542,9 @@
             100
           ]
         },
-        "live": 0,
-        "recorded_at": "2026-12-12T03:30:05.352205+00:00",
-        "live_text": "Less busy than usual",
+        "live": 33,
+        "recorded_at": "2026-12-12T05:08:06.106435+00:00",
+        "live_text": "Not too busy",
         "closed": false,
         "source": "apify"
       },
@@ -42716,9 +42733,9 @@
             61
           ]
         },
-        "live": 100,
-        "recorded_at": "2026-12-12T03:30:05.352205+00:00",
-        "live_text": "As busy as it gets",
+        "live": 0,
+        "recorded_at": "2026-12-12T05:08:06.106435+00:00",
+        "live_text": "Less busy than usual",
         "closed": false,
         "source": "apify"
       },
@@ -42907,10 +42924,10 @@
             56
           ]
         },
-        "live": 100,
-        "recorded_at": "2026-12-12T03:30:05.352205+00:00",
-        "live_text": "As busy as it gets",
-        "closed": false,
+        "live": null,
+        "recorded_at": "2026-12-12T05:08:06.106435+00:00",
+        "live_text": null,
+        "closed": true,
         "source": "apify"
       },
       "Papa Johns Pizza": {
@@ -43098,9 +43115,9 @@
             31
           ]
         },
-        "live": 0,
-        "recorded_at": "2026-12-12T03:30:05.352205+00:00",
-        "live_text": "Less busy than usual",
+        "live": 64,
+        "recorded_at": "2026-12-12T05:08:06.106435+00:00",
+        "live_text": "A little busy",
         "closed": false,
         "source": "apify"
       },
@@ -43289,31 +43306,30 @@
             0
           ]
         },
-        "live": 59,
-        "recorded_at": "2026-12-12T03:30:05.352205+00:00",
-        "live_text": "A little busy",
-        "closed": false,
+        "live": null,
+        "recorded_at": "2026-12-12T05:08:06.106435+00:00",
+        "live_text": null,
+        "closed": true,
         "source": "apify"
       }
     },
     "usage": {
       "month": "2026-12",
-      "runs": 29,
+      "runs": 30,
       "actor": "compass~crawler-google-places"
     },
-    "fetched_at": "2026-12-12T03:30:05.352205+00:00",
-    "attempted_at": "2026-12-12T03:30:05.352205+00:00",
+    "fetched_at": "2026-12-12T05:08:06.106435+00:00",
+    "attempted_at": "2026-12-12T05:08:06.106435+00:00",
+    "window": "slot",
     "errors_in_row": 0,
-    "window": "off_slot",
     "budget": {
       "used_usd": 1.16,
       "limit_usd": 5.0,
-      "pace_usd": 1.87,
-      "projected_usd": 3.22,
+      "pace_usd": 1.88,
+      "projected_usd": 3.21,
       "mode": "normal",
       "checked_at": "2026-12-12T02:35:04.953002+00:00"
-    },
-    "skipped": "off_slot"
+    }
   },
   "venue_hours": {
     "fetched_at": "2026-12-01T04:59:33.746704+00:00",
@@ -49166,7 +49182,12 @@
       "ukraine": "2026-12-03T07:56:22.769110+00:00"
     },
     "region_pending": {},
-    "pizza_pending": null,
+    "pizza_pending": {
+      "since": "2026-12-12T05:08:19.810389+00:00",
+      "shops": [
+        "Papa Johns Pizza"
+      ]
+    },
     "pizza_alerted": "2026-12-11T03:52:16.274925+00:00",
     "war_odds_pending": {},
     "war_odds_alerted": {},
@@ -49185,5 +49206,6 @@
         "93904c1d1cddd51347c917a536caa16bf08fd38c60ade385b934cd7e97b4a398": true
       }
     }
-  }
+  },
+  "pizza_updated_at": "2026-12-12T05:08:19.804198+00:00"
 }
