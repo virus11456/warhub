@@ -13,6 +13,7 @@ ENTITIES = (
     (re.compile(r'伊朗'), re.compile(r'iran|tehran|khamenei|irgc|persian', re.I)),
     (re.compile(r'以色列|以軍'), re.compile(r'israel|idf|netanyahu|jerusalem|tel aviv', re.I)),
     (re.compile(r'北韓|朝鮮'), re.compile(r'korea|pyongyang|kim jong|dprk', re.I)),
+    (re.compile(r'古巴'), re.compile(r'cuba|havana|guantanamo|d[ií]az-canel', re.I)),
     (re.compile(r'菲律賓'), re.compile(r'philippin|manila|marcos|\bPH\b|\bPCG\b', re.I)),
     (re.compile(r'日本|日軍'), re.compile(r'japan|tokyo|takaichi|ishiba|okinawa', re.I)),
 )

@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 MODEL_VERSION = 'wpi-4.0'
 WEIGHTS = {'p': .28, 'a': .18, 'g': .10, 'z': .14, 'f': .10, 's': .12, 'w': .08}
 ACTION = re.compile(r'\b(war|wars|ceasefire|truce|peace (?:deal|agreement)|airstrikes?|strikes?|attacks?|invad\w*|invasion|blockad\w*|military|missiles?|nuclear (?:test|weapon|strike)|troops?|offensive|clashes?|conflicts?|annex\w*)\b', re.I)
-EXCLUDE = re.compile(r'\b(fifa|nba|nfl|mlb|nhl|esports|counter.strike|box office|grammy|oscar|world cup|super bowl|fed|interest rate|rate cuts?|election|president|prime minister)\b', re.I)
+EXCLUDE = re.compile(r'\b(fifa|nba|nfl|mlb|nhl|esports|counter.strike|box office|grammy|oscar|world cup|super bowl|fed|interest rate|rate cuts?|election|president|prime minister|impeach\w*|resolution|condemn\w*)\b', re.I)
 PEACE = re.compile(r'\b(ceasefire|truce|peace (?:deal|agreement)|normalization)\b', re.I)
 
 def number(value):

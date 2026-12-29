@@ -34,7 +34,11 @@ REGION_RULES = {
     'southsea': {'actors': set(), 'geo': set(),
                  'place': re.compile(r'south china sea|spratly|scarborough|paracel|second thomas shoal', re.I),
                  'pairs': ({'CHN', 'PHL'}, {'CHN', 'VNM'})},
+    'cuba': {'actors': {'CUB'}, 'geo': {'CU'}},
 }
+# Regions added after samples were already being kept. A sample from before the region existed has no count
+# for it: unknown, not zero, and still valid for every other region (their baselines must survive).
+ADDED_REGIONS = {'cuba'}
 
 
 # Bumped when a region's rule widens or narrows. Samples counted under another version measure a different
@@ -117,8 +121,9 @@ def _valid_sample(row):
         regions = row['region_articles']
         ok = (end.tzinfo is not None and isinstance(total, int) and not isinstance(total, bool) and total > 0
               and isinstance(regions, dict)
-              and all(isinstance(regions.get(k), int) and not isinstance(regions.get(k), bool)
-                      and 0 <= regions[k] <= total for k in REGION_RULES))
+              and all((k in ADDED_REGIONS and k not in regions)
+                      or (isinstance(regions.get(k), int) and not isinstance(regions.get(k), bool)
+                          and 0 <= regions[k] <= total) for k in REGION_RULES))
         return end if ok else None
     except (KeyError, TypeError, ValueError):
         return None
@@ -191,9 +196,12 @@ def regional_metrics(series, now, fresh):
     stale = not fresh or now - latest_end > timedelta(hours=STALE_HOURS)
     window = [(e, r) for e, r in valid[:-1] if latest_end - e <= timedelta(hours=BASELINE_HOURS)]
     for key in REGION_RULES:
+        if key not in latest['region_articles']:
+            out[key] = {'provider': 'gdelt_events', 'stale': stale, 'score': None, 'reason': 'no_observation'}
+            continue
         current = _sample_version(latest, key)
         baseline = [(e, r['region_articles'][key], r['total_articles']) for e, r in window
-                    if _sample_version(r, key) == current]
+                    if _sample_version(r, key) == current and key in r['region_articles']]
         observed, definition = latest['region_articles'][key], 'current'
         prior = _previous_count(latest, key, current)
         if not _baseline_ready(baseline, latest_end) and prior is not None:

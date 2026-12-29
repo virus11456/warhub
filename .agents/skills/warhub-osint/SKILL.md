@@ -157,3 +157,15 @@ GDELT DOC API 對共用 IP（GitHub runner 及雲端主機）第一個請求即�
 2026-12-01 地圖交戰標示：`renderWarMap` 把 `HOT_WARS[r.key].kind` 帶進地球圖的地區點；熱戰畫紅色虛線外框（亮暗變化，reduced-motion 時固定）、標籤改紅字加「· 熱戰」，停火為橘色虛線外框加「· 停火」；地圖下方說明在有熱戰時加「紅色虛線外框＝熱戰中」。與卡片標籤共用同一份 HOT_WARS，每週戰況檢查改了就一起變。
 
 2026-12-02 資訊卡白話化（使用者要求用 UI UX Pro＋UX 文案原則逐卡檢查）：地區卡改照分數排序（與排行一致）；狀態列「多來源觀測 · 3/3 來源 · 近 3 次中位數（本次 N）」改為「3 項資料齊全 · 這次 N」（中位數說明放滑鼠提示 REGION_MEDIAN_TIP）；三項改名「市場／新聞量／空域公告」，新聞量顯示「偏多／偏少 N%」（<10% 持平、≤-95% 幾乎沒有），空域公告「N 筆（平常 M）」取整；Kalshi 參考移到新聞下方讓卡片等高。台海市場「YES 報價」改「市場認為會發生的機率」，變化寫「沒變／上升 N 個百分點（過去 24 小時）」。空中動態平常值取整、只在偏多／偏少時標籤。WPI 實驗指數移到免責聲明前。注意 i18n：數字後緊接中文的片段會先被「24 小時」之類的既有詞吃掉，數字盡量放句尾；不要產生單字片段（多、少、比）。
+
+2026-12-29 新增第 6 區「美古衝突」（key `cuba`，使用者同意）：
+- 新增地區要改的地方：`fetch_data.py` 的 REGIONS／REGION_FIRS、`news_sampling.QUERIES`＋TOPICS、`gdelt_event_intensity.REGION_RULES`＋ADDED_REGIONS、index.html 的 WARMAP_REGION_GEO（地球標籤）與國旗。tests/test_region_watch.py `test_every_region_is_wired_everywhere` 會檢查 key 是否全部一致。
+- GDELT：舊樣本沒有新地區的數字。列入 ADDED_REGIONS 後，缺少該 key 的樣本視為「該區未知」而不是 0，也不會讓其他區的基準失效。`scripts/backfill_gdelt_region.py <key> [--write]` 可用公開匯出檔（預設 Google Cloud Storage 官方 bucket）補算 48 小時序列；只有總數與其他各區都和已存數字完全相同才寫入，不改觀測時間。
+- NOTAM：哈瓦那 FIR `MUFH`，共用 NOTAC 每日 90／每月 2,800 次上限；自己的 7 天基準累積前不計分。
+- 火點不列古巴（12–4 月甘蔗田焚燒會蓋過訊號）；軍機背景區新增「加勒比海」（北緯 15–24、西經 60–90），只作背景、不計分。
+- `HOT_WARS` 新增 kind `strike`（標籤「被空襲」）：確認遭到空襲，但未見持續交戰、也沒有正式停火時使用。持續交火改 war；正式停火改 ceasefire；事件過去就刪除。預測市場題目裡的「effective ceasefire」不等於雙方宣布停火，不能當依據。
+
+2026-12-29 地區清單提醒（`scripts/region_watch.py`，結果存 data.json `region_watch`，只通知站長、不計分、不顯示、不自動增減地區）：
+- 考慮新增：不屬於任何地區的國家，同時有至少 5 題戰爭相關預測題、累計交易至少 25 萬美元。
+- 考慮移除：近 14 天（至少 40 筆）分數都低於 25，且近 7 天平均題數不到先前高點（至少 4 題）的一半；有 HOT_WARS 標籤的地區不建議移除。
+- `alerts.region_watch_hits` 連續兩輪成立才送，同一項 14 天內不重複；預測市場抓取失敗時不當成 0 題。開關 `ALERT_REGION_WATCH`。驗證：tests/test_region_watch.py。

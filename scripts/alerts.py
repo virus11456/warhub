@@ -48,6 +48,8 @@ ALERT_HOTSPOT       = _on("ALERT_HOTSPOT", True)             # 火點激增
 PIZZA_SURGE_COOLDOWN_HOURS = max(1, _int("PIZZA_SURGE_COOLDOWN_HOURS", 6))
 ALERT_REGION_JUMP   = _on("ALERT_REGION_JUMP", True)         # 地區一輪內跳升兩級以上到 HIGH+（只送站長）
 ALERT_WAR_ODDS      = _on("ALERT_WAR_ODDS", True)            # 地區預測市場開戰機率升到門檻以上（只送站長）
+ALERT_REGION_WATCH  = _on("ALERT_REGION_WATCH", True)        # 地區清單建議（新增／移除，只送站長）
+REGION_WATCH_COOLDOWN_DAYS = 14
 WAR_ODDS_ALERT_MIN  = 25                                     # 與網站「開戰機率」標籤同一門檻（index.html WAR_ODDS_TAG_MIN）
 WAR_ODDS_COOLDOWN_HOURS = max(1, _int("WAR_ODDS_COOLDOWN_HOURS", 24))
 REGION_JUMP_COOLDOWN_HOURS = max(1, _int("REGION_JUMP_COOLDOWN_HOURS", 6))
@@ -120,12 +122,12 @@ def _region_week_range(history, key, end, no_market=False):
 
 
 def hot_wars(path=None):
-    """{region key: 'war'|'ceasefire'} from the site's HOT_WARS list in index.html (single source of truth,
+    """{region key: 'war'|'ceasefire'|'strike'} from the site's HOT_WARS list in index.html (single source of truth,
     maintained by hand / the weekly war-status check); {} when the file or list cannot be read."""
     try:
         text = Path(path or Path(__file__).resolve().parent.parent / "index.html").read_text(encoding="utf-8")
         block = re.search(r"const HOT_WARS = \{(.*?)\n\};", text, re.S)
-        return dict(re.findall(r"^\s*(\w+):\s*\{\s*kind:\s*'(war|ceasefire)'", block.group(1), re.M)) if block else {}
+        return dict(re.findall(r"^\s*(\w+):\s*\{\s*kind:\s*'(war|ceasefire|strike)'", block.group(1), re.M)) if block else {}
     except (OSError, AttributeError):
         return {}
 
@@ -140,7 +142,7 @@ def _fmt_regions(regions, data=None, history=None):
     # Same order as the site's ranking: scored regions by score (high first), unscored ones last.
     ordered = sorted((r for r in (regions or []) if isinstance(r, dict)),
                      key=lambda r: -(r['score'] if _valid_number(r.get('score'), 100) else -1))
-    for r in ordered[:5]:
+    for r in ordered:
         key = r.get('key')
         factors = r.get('factors') or {}
         parts = []
@@ -170,7 +172,7 @@ def _fmt_regions(regions, data=None, history=None):
             if factors.get('no_market'):
                 problems.insert(0, '無市場題目')
             week = _region_week_range(history, key, end, bool(factors.get('no_market')))
-            tag = {'war': ' ⚔熱戰中', 'ceasefire': ' 停火中'}.get(wars.get(key), '')
+            tag = {'war': ' ⚔熱戰中', 'ceasefire': ' 停火中', 'strike': ' 被空襲'}.get(wars.get(key), '')
             line = f"  • {r.get('name', '?')}{tag} {round(score)}（{REGION_ZH[level]}）"
             line += f" · 7 天 {round(week[0])}–{round(week[1])}" if week else ""
             line += f"（{'；'.join(problems)}）" if problems else ""
@@ -570,6 +572,47 @@ def war_odds_crossings(regions, prev_notify, now):
     return hits, pending
 
 
+def region_watch_hits(watch, prev_notify, now):
+    """
+    地區清單建議（region_watch.py）：名單外國家的戰爭題目變多（add:國家）、名單內地區長期低分且題目變少（retire:key）。
+    連續兩輪都成立才提醒，同一項 REGION_WATCH_COOLDOWN_DAYS 天內不重複；預測市場本輪沒資料時不確認也不取消。
+    名單外國家只提醒，不會自動新增或移除地區。回傳 (hits, pending)。
+    """
+    pending = dict((prev_notify or {}).get("region_watch_pending") or {})
+    alerted = (prev_notify or {}).get("region_watch_alerted") or {}
+    if not isinstance(watch, dict) or not watch.get("available"):
+        return [], pending
+    wars = hot_wars()
+    current = {f"add:{c['country']}": c for c in watch.get("candidates") or []}
+    # A region tagged as an active war or recent strike is never suggested for removal.
+    current.update({f"retire:{r['key']}": r for r in watch.get("retire") or [] if r["key"] not in wars})
+    hits, waiting = [], {}
+    for item, row in current.items():
+        last = _iso(alerted.get(item))
+        if last is not None and now - last < timedelta(days=REGION_WATCH_COOLDOWN_DAYS):
+            continue
+        waiting[item] = pending.get(item) or now.isoformat()
+        if item in pending:
+            hits.append({**row, "item": item})
+    return hits, waiting
+
+
+def build_region_watch_alert(hits) -> str:
+    lines = ["🗺 WARHUBS 地區清單建議"]
+    for h in hits:
+        if h["item"].startswith("add:"):
+            lines.append(f"• 考慮新增「{h['country']}」：預測市場有 {h['markets']} 題戰爭相關題目，"
+                         f"累計交易約 ${h['volume']:,}")
+            if h.get("top"):
+                lines.append(f"  交易最多：「{h['top']}」")
+        else:
+            lines.append(f"• 考慮移除「{h['name']}」：14 天內最高只有 {h['max_score']} 分，"
+                         f"相關題目由最多 {h['markets_peak']} 題降到約 {h['markets_now']:g} 題")
+    lines.append("只是提醒，網站不會自動增減地區，要不要改由你決定。")
+    lines.append("此通知只送站長，不會發到公開頻道。")
+    return "\n".join(lines)
+
+
 def build_war_odds_alert(regions) -> str:
     lines = ["📈 *WARHUBS 開戰機率升高（連續兩輪）*", datetime.now(timezone.utc).strftime("%H:%M UTC"), ""]
     for r in regions:
@@ -693,7 +736,8 @@ async def run_notifications(data: dict, prev_notify: dict | None = None,
         # A saved-snapshot digest must not consume or replay event edges.
         for key in ("level", "pizza_extreme", "hotspots", "hotspot_counter_version",
                     "source_down_since", "source_alerted", "region_levels", "region_alerted", "region_pending",
-                    "pizza_pending", "pizza_alerted", "war_odds_pending", "war_odds_alerted"):
+                    "pizza_pending", "pizza_alerted", "war_odds_pending", "war_odds_alerted",
+                    "region_watch_pending", "region_watch_alerted"):
             if key in prev_notify:
                 new_notify[key] = prev_notify[key]
             else:
@@ -773,6 +817,20 @@ async def run_notifications(data: dict, prev_notify: dict | None = None,
                     odds_pending.pop(r["key"], None)
         new_notify["war_odds_pending"] = odds_pending
         new_notify["war_odds_alerted"] = odds_alerted
+
+    # 3d) 地區清單建議：只送站長個人 chat；連續兩輪成立才送，送達才記冷卻
+    if not digest_only:
+        watch_hits, watch_pending = region_watch_hits(data.get("region_watch"), prev_notify, now)
+        watch_alerted = dict(prev_notify.get("region_watch_alerted") or {})
+        if ALERT_REGION_WATCH and watch_hits:
+            sent = await _send_all([build_region_watch_alert(watch_hits)], new_level,
+                                   tg_chats=personal, pacer=pacer, discord=False)
+            if sent and all(sent.values()):
+                for h in watch_hits:
+                    watch_alerted[h["item"]] = now.isoformat()
+                    watch_pending.pop(h["item"], None)
+        new_notify["region_watch_pending"] = watch_pending
+        new_notify["region_watch_alerted"] = watch_alerted
 
     # 4) 資料來源中斷／恢復：只送站長個人 chat，不送公開頻道與 Discord
     outage = {}

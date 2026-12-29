@@ -136,6 +136,16 @@ REGIONS = {
         "firms": [],
         "avi_regions": ["西太平洋"],
     },
+    "cuba": {
+        # Added 2026-12-29 after the US strike on Havana (2026-12-28).
+        "name": "美古衝突", "flag": "🇨🇺",
+        "poly_kw": ["cuba", "havana", "guantanamo"],
+        "poly_search": ["cuba"],
+        "gdelt_q": "(cuba OR havana) (war OR strike OR attack OR military OR blockade)",
+        # No fire area: sugar-cane burning (December-April) would drown any conflict signal.
+        "firms": [],
+        "avi_regions": ["加勒比海"],
+    },
 }
 
 # 和平方向的盤（停火/協議）— 機率高代表風險下降，計分時反向
@@ -157,6 +167,7 @@ REGION_FIRS = {
     "taiwan":   ["RCAA"],           # 台北
     "korea":    ["ZKKP"],           # 平壤
     "southsea": ["RPHI"],           # 馬尼拉
+    "cuba":     ["MUFH"],           # 哈瓦那
 }
 
 # NOTAM 內容的警戒關鍵字
@@ -429,6 +440,8 @@ def _region_from_latlon(lat, lon) -> str:
         return "未知"
     if 24 <= lat <= 50 and -125 <= lon <= -66:
         return "北美"
+    if 15 <= lat < 24 and -90 <= lon <= -60:
+        return "加勒比海"
     if 35 <= lat <= 72 and -10 <= lon <= 60:
         return "歐洲"
     if 30 <= lat <= 60 and 60 <= lon <= 140:
@@ -876,6 +889,7 @@ NEWS_QUERY = (
 GNEWS_RSS = "https://news.google.com/rss/search"
 # 主題標記關鍵字（依序比對，先命中者為準）
 NEWS_TOPICS = [
+    ("古巴",  ["cuba", "havana", "guantanamo"]),
     ("俄烏",  ["ukrain", "russia", "russian", "kyiv", "kiev", "moscow", "putin", "zelensk", "crimea"]),
     ("中東",  ["iran", "israel", "gaza", "hezbollah", "hamas", "tehran", "netanyahu", "idf", "lebanon", "houthi",
               "yemen", "saudi", "riyadh"]),
@@ -1001,7 +1015,7 @@ async def _translate_market_questions(session, markets, cached=None):
 
 
 async def fetch_gnews(session: aiohttp.ClientSession) -> dict:
-    """Five bounded regional RSS queries; archive samples, translate only the display."""
+    """One bounded RSS query per region (news_sampling.QUERIES); archive samples, translate only the display."""
     from news_sampling import QUERIES, parse_rss, merge_samples, headlines
     now = datetime.now(timezone.utc)
     try:
@@ -2996,6 +3010,10 @@ async def main():
         score, pizza_index, pizza_level, firms, aviation,
         (wikipedia or {}).get("score"), nuclear_seismic, regions, finance, fred)
 
+    # Owner reminders only (alerts.py): countries to consider adding, regions to consider retiring. Never scored.
+    from region_watch import update as region_watch_update
+    region_watch = region_watch_update(previous.get("region_watch"), polymarket, REGIONS, history, datetime.now(timezone.utc))
+
     output = {
         "updated_at":    datetime.now(timezone.utc).isoformat(),
         "collection":    collection,
@@ -3038,6 +3056,7 @@ async def main():
         "popular_times": popular_times,
         "venue_hours":   stored_venue_hours(),
         "regions":       regions,
+        "region_watch":  region_watch,
         "sources": {
             "pizza":      "https://besttime.app/",
             "polymarket": "https://gamma-api.polymarket.com/",

@@ -316,6 +316,9 @@ if(mode==='valid'){
  assert.equal(d.querySelector('.rc[data-region="mideast"] .war-tag:not(.cease)').textContent.trim(),'⚔ 熱戰中');
  assert.ok(!d.querySelector('.rc[data-region="ukraine"] .war-tag.cease'));
  assert.doesNotMatch(d.getElementById('hb-rank-note').textContent,/停火中/);
+ w.renderRegions([...ranked,{key:'cuba',name:'美古衝突',flag:'',score:30,level:'ELEVATED',factors:{poly:3,gdelt:60},war_odds:{prob:60,question:'x'}}]);
+ assert.equal(d.querySelector('.rc[data-region="cuba"] .war-tag').textContent.trim(),'被空襲','one strike is neither an ongoing war nor a ceasefire');
+ assert.match(d.getElementById('hb-rank-note').textContent,/被空襲＝受到空襲/);
  // Outbreak odds: only for regions without a war/ceasefire status, only at or above the threshold.
  const odds=(p)=>({prob:p,question:'Will China invade Taiwan by December 31, 2027?',question_zh:'中國會在 2027 年底前入侵台灣嗎？',end_date:'2028-01-01T04:59:00Z',volume:4e6});
  w.renderRegions([{...ranked[0],war_odds:odds(31.6)},{...ranked[1],war_odds:odds(90)},ranked[2]]);

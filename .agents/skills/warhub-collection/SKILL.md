@@ -128,3 +128,5 @@ Kalshi後續本機工作：refresh已實作跨輪冷卻及原時間保留、獨�
 2026-12-01 摘要再對齊網站（PR #222 重新套用到目前 main 後補上）：地區依分數由高到低排序（同網站排行，無分數排最後）；`alerts.hot_wars()` 讀 index.html 的 `HOT_WARS`（唯一來源）在地區名稱後加「⚔熱戰中」／「停火中」；全部店家依營業時間打烊時寫「N 家都已打烊」而非「平常這時段約 0%」；after_hours 店家列為「🌙打烊時間仍有人流」。驗證：tests/test_alert_content.py DigestOrderAndWarTagTests。
 
 2026-12-01 主更新自動備援（使用者要求）：Update data 幾乎只靠站長的 cron-job.org（約每 2–3 小時，實測最長間隔約 2.6 小時）觸發，GitHub cron 很少觸發。`scripts/collection_watchdog.py` 在 pizza 接力每輪執行：data.json updated_at 超過 3 小時（STALE_AFTER）就以 GITHUB_TOKEN dispatch update-data.yml（同次中斷每 110 分鐘最多一次），並發站長個人 Telegram「外部排程可能停了、已自動補跑」，12 小時內不重複；狀態存 data/watchdog.json（已列入 vercel-ignore-build，不觸發部署）。補跑的 Update data 結束時會再開接力，所以外部排程停了也能自己持續。接力長度改為 240 分鐘，確保在 3 小時門檻後至少還有一次檢查；cron-job.org 正常時下一輪 Update data 會先取消舊接力。WARHUB_NO_NOTIFY 時只補跑不通知。token 一律不輸出。驗證：tests/test_collection_watchdog.py。
+
+2026-12-29 地區由 5 區增為 6 區（cuba）；新增地區的檢查清單、GDELT 補算與地區清單提醒見 warhub-osint。
