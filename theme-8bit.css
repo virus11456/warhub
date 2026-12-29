@@ -278,6 +278,7 @@ body.theme-8bit .card .ti-market { padding:12px !important; }
 body.theme-8bit .card .air-row { border-color:var(--border) !important; }
 body.theme-8bit .card :is(.pz-bars,.pizza-radar-summary) { position:relative; }
 body.theme-8bit .card :is(.pz-bars,.pizza-radar-summary)::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--accent3); }
+body.theme-8bit .card .pizza-radar-summary { margin-left:3px; margin-right:3px; }
 body.theme-8bit .card .pizza-radar-summary.ok::before { background:var(--accent); }
 body.theme-8bit .card .pizza-radar-summary.hot::before { background:var(--accent2); }
 body.theme-8bit .card :is(table) { border-collapse:collapse; }
@@ -407,6 +408,11 @@ body.theme-8bit .section-title > .px-ic { flex:none; align-self:center; }
 body.theme-8bit .px-age { font-size:12px; }
 body.theme-8bit .pizza-today { font-size:12px; line-height:1.5; }
 body.theme-8bit .pz-why { font-size:12px; }
+/* 披薩卡電腦版：人流數字、更新時間、「？」一起靠右（更新時間標籤的 auto 邊距原本會把數字留在中間） */
+@media (min-width:641px) {
+  body.theme-8bit .pbi-title-row > .pz-level { margin-left:auto; }
+  body.theme-8bit .pbi-title-row > .pz-level ~ :is(.px-age,.px-help) { margin-left:8px; }
+}
 @media (max-width:640px) {
   body.theme-8bit .pbi-title-row { flex-direction:row !important; flex-wrap:wrap; align-items:flex-end; gap:10px 12px !important; }
   body.theme-8bit .pbi-title-row > div:first-child { flex:1 1 100%; }
