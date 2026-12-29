@@ -188,6 +188,8 @@ body.theme-8bit .hp-scale { display:flex; justify-content:space-between; font-fa
 
 /* ── region cards ── */
 body.theme-8bit #region-board { gap:22px !important; }
+/* six regions: 3 + 3 instead of 5 + 1 (900-1279px already does this in index.html) */
+@media (min-width:1280px) { body.theme-8bit #region-board { grid-template-columns:repeat(3,minmax(0,1fr)) !important; } }
 body.theme-8bit .rc { --edge:var(--c); display:flex; flex-direction:column; min-width:0; background:var(--bg2);
   box-shadow:var(--win-edge),6px 6px 0 2px rgba(0,0,0,.5); margin:var(--px); padding:12px 13px 12px; }
 body.theme-8bit .rc-head { display:flex; align-items:center; gap:.45rem; }

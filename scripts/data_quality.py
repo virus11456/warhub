@@ -109,8 +109,8 @@ def source_health(data):
         if key == 'news' and isinstance(data.get('news_sampling'), dict):
             samples = data['news_sampling'].get('by_region') or {}
             fresh = sum(r.get('status') == 'available' for r in samples.values() if isinstance(r, dict))
-            status = 'available' if fresh == 5 else 'partial' if fresh else 'stale' if v else 'unavailable'
-            note = f'{fresh}/5 地區取得新資料；舊值不計分'
+            status = 'available' if samples and fresh == len(samples) else 'partial' if fresh else 'stale' if v else 'unavailable'
+            note = f'{fresh}/{len(samples)} 地區取得新資料；舊值不計分'
         if key == 'bars' and isinstance(v, dict) and v.get('available') is False and v.get('setup_needed'):
             # Since 2026-12-04 bars are not queried live (cost); the page shows their opening hours instead.
             status, note = 'not_configured', '為節省費用不查即時人流；網頁依 Google 營業時間顯示是否營業'

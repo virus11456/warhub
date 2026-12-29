@@ -42,7 +42,7 @@ class CountingTests(unittest.TestCase):
         counts = gei.count_articles(batches)
         self.assertEqual(counts['total_articles'], 110)  # event 1 counted once; all quad classes in total
         self.assertEqual(counts['region_articles'],
-                         {'ukraine': 10, 'mideast': 5, 'taiwan': 4, 'korea': 6, 'southsea': 10})
+                         {'ukraine': 10, 'mideast': 5, 'taiwan': 4, 'korea': 6, 'southsea': 10, 'cuba': 0})
 
     def test_invalid_or_empty_input_is_rejected_not_zero(self):
         with self.assertRaises(ValueError): gei.count_articles([[event(1, 'x')]])
@@ -65,6 +65,45 @@ class CountingTests(unittest.TestCase):
         row = gei.sample(counts, NOW - timedelta(hours=2), NOW)
         self.assertEqual(row['rule_versions']['mideast'], gei.RULE_VERSIONS['mideast'])
         self.assertEqual(row['rule_versions']['taiwan'], 1)
+
+
+class AddedRegionTests(unittest.TestCase):
+    def without_cuba(self, row):
+        return {**row, 'region_articles': {k: v for k, v in row['region_articles'].items() if k != 'cuba'}}
+
+    def test_cuba_counts_actor_and_place(self):
+        counts = gei.count_articles([[event(1, 8, a1='USA', a2='CUB'), event(2, 3, geo='CU'), event(3, 9, a1='USA')]])
+        self.assertEqual(counts['region_articles']['cuba'], 11)
+
+    def test_samples_from_before_the_region_keep_every_other_baseline(self):
+        rows = series(14)
+        old = [self.without_cuba(r) for r in rows[:-1]] + rows[-1:]
+        self.assertEqual(len(gei.update_series(old, None, NOW)), 14)
+        out = gei.regional_metrics(old, NOW, fresh=True)
+        self.assertEqual(out['ukraine']['score'], 50.0)
+        self.assertIsNone(out['cuba']['score'])                      # unknown history is not a zero baseline
+        self.assertEqual((out['cuba']['reason'], out['cuba']['baseline_samples']), ('baseline_accumulating', 0))
+        latest_unknown = gei.regional_metrics([self.without_cuba(r) for r in rows], NOW, fresh=True)
+        self.assertEqual(latest_unknown['cuba']['reason'], 'no_observation')
+        self.assertEqual(latest_unknown['taiwan']['score'], 50.0)
+
+    def test_other_missing_or_invalid_counts_still_reject_the_sample(self):
+        row = series(1)[0]
+        broken = {**row, 'region_articles': {k: v for k, v in row['region_articles'].items() if k != 'taiwan'}}
+        invalid = {**row, 'region_articles': {**row['region_articles'], 'cuba': -1}}
+        self.assertEqual(gei.update_series([broken], None, NOW), [])
+        self.assertEqual(gei.update_series([invalid], None, NOW), [])
+
+    def test_backfill_only_when_stored_numbers_reproduce(self):
+        from backfill_gdelt_region import backfill
+        rows = [event(1, 10, a1='UKR'), event(2, 7, a1='CUB'), event(3, 83, quad='1')]
+        counts = gei.count_articles([rows])
+        good = self.without_cuba(gei.sample(counts, NOW - timedelta(minutes=15), NOW))
+        bad = {**good, 'total_articles': 101}
+        out, filled, skipped = backfill([good, bad], 'cuba', lambda stamp: rows)
+        self.assertEqual((filled, skipped, out[0]['region_articles']['cuba']), (1, 1, 7))
+        self.assertNotIn('cuba', out[1]['region_articles'])
+        self.assertEqual(out[0]['window_end'], good['window_end'])
 
 
 class MetricsTests(unittest.TestCase):

@@ -89,3 +89,5 @@ tests/test_news_sampling.py驗證平衡首頁、50筆上限、去重、來源名
 
 
 2026-12-01 中東 RSS 查詢與主題：news_sampling `QUERIES['mideast']` 加 Yemen／Houthi／"Saudi Arabia"；`NEWS_TOPICS` 中東加 yemen／saudi／riyadh（houthi 原有）。只影響新聞取樣與標題顯示，不進分數。
+
+2026-12-29 新增 cuba 查詢（標記「古巴」），每輪共 6 次 RSS 請求；來源健康的分母改為實際地區數，不再寫死 5。translation_check 加入古巴。

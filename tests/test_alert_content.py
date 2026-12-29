@@ -146,7 +146,7 @@ class DigestOrderAndWarTagTests(unittest.TestCase):
     def test_hot_wars_read_from_the_site(self):
         wars = alerts.hot_wars()
         self.assertEqual(wars.get('ukraine'), 'war')
-        self.assertTrue(all(v in ('war', 'ceasefire') for v in wars.values()))
+        self.assertTrue(all(v in ('war', 'ceasefire', 'strike') for v in wars.values()))
         import tempfile, pathlib
         with tempfile.TemporaryDirectory() as d:
             p = pathlib.Path(d) / 'index.html'

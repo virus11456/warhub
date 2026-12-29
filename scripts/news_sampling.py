@@ -13,8 +13,9 @@ QUERIES = {
                '(military OR exercise OR drills OR blockade OR aircraft OR warship OR "coast guard" OR invasion OR defense)'),
     'korea': '("North Korea" OR "South Korea") (military OR missile OR nuclear OR exercise)',
     'southsea': '("South China Sea" OR Philippines OR Scarborough) (military OR coast guard OR clash)',
+    'cuba': '(Cuba OR Havana) (war OR military OR strike OR missile OR ceasefire OR blockade)',
 }
-TOPICS = dict(zip(QUERIES, ('俄烏', '中東', '台海', '朝鮮', '南海')))
+TOPICS = dict(zip(QUERIES, ('俄烏', '中東', '台海', '朝鮮', '南海', '古巴')))
 
 
 def stamp(value):

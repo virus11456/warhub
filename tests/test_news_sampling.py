@@ -23,7 +23,7 @@ class Tests(unittest.TestCase):
         batches={k:self.batch(k) for k in n.QUERIES}
         data=n.merge_samples({},batches,NOW); original=copy.deepcopy(data)
         shown=n.headlines(data,NOW)
-        self.assertEqual(len(shown),15)
+        self.assertEqual(len(shown),3*len(n.QUERIES))
         self.assertEqual({k:sum(r['region']==k for r in shown) for k in n.QUERIES},dict.fromkeys(n.QUERIES,3))
         shown[0]['title']='translated'
         self.assertEqual(data,original)
@@ -59,7 +59,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(n.parse_rss('<rss><channel/></rss>','taiwan',NOW),[])
 
 class CollectionTests(unittest.IsolatedAsyncioTestCase):
-    async def test_collector_queries_five_regions_and_keeps_archive_out_of_public_summary(self):
+    async def test_collector_queries_every_region_and_keeps_archive_out_of_public_summary(self):
         import json, tempfile
         from unittest.mock import patch, AsyncMock
         import fetch_data as f
@@ -75,10 +75,10 @@ class CollectionTests(unittest.IsolatedAsyncioTestCase):
             @staticmethod
             def now(tz):return NOW
         with tempfile.TemporaryDirectory() as td, patch.object(f,'DATA_DIR',Path(td)), patch.object(f,'DATA_FILE',Path(td)/'data.json'), patch.object(f,'datetime',Clock), patch.object(f,'_translate_titles',AsyncMock()) as translate, patch.object(f.asyncio,'sleep',AsyncMock()):
-            session=Session(*(RSS(raw) for _ in range(5)))
+            session=Session(*(RSS(raw) for _ in n.QUERIES))
             result=await f.fetch_gnews(session)
-            self.assertEqual(len(session.calls),5)
-            self.assertEqual(len({c[1]['params']['q'] for c in session.calls}),5)
+            self.assertEqual(len(session.calls),len(n.QUERIES))
+            self.assertEqual(len({c[1]['params']['q'] for c in session.calls}),len(n.QUERIES))
             stored=json.loads((Path(td)/'news_samples.json').read_text())
             self.assertEqual(len(stored['by_region']['taiwan']['records']),1)
             self.assertNotIn('records',result['sampling']['by_region']['taiwan'])
@@ -135,4 +135,4 @@ class PublicationTests(unittest.TestCase):
         summary={'by_region': {k: {'status': 'available' if k=='taiwan' else 'unavailable'} for k in n.QUERIES}}
         result=source_health({'news':[{'title':'fixture'}], 'news_sampling':summary})
         self.assertEqual(result['news']['status'],'partial')
-        self.assertIn('1/5',result['news']['note'])
+        self.assertIn(f'1/{len(n.QUERIES)}',result['news']['note'])

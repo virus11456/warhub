@@ -35,3 +35,5 @@ Kalshi共用篩選準備：scripts/market_selection.py::selected_market_risk抽�
 2026-12-01 地區開戰機率（`regions[].war_odds`）：`fetch_data.region_war_odds` 在 build_region_risks 為每區挑一個盤口：題目含該區 poly_kw、直接問是否開戰（invade／invasion／blockade／military clash／clash／war with／declare war／go to war）、不是停火／和平題（不反向換算）、market_risk 有效（未到期、非否定句）且交易量 ≥ 100,000 美元，取機率最高者，存 prob（0–100）、question、question_zh、end_date、volume、slug；沒有符合的盤口時為 null（不是 0）。0% 是有效值。只是前端標示用，不進地區分數。驗證：tests/test_war_odds.py。
 
 2026-12-01 中東盤口：mideast `poly_kw` 加 houthi／yemen／saudi／red sea，`poly_search` 新增 houthi、saudi（每輪多 2 次 public-search），讓沙烏地－胡塞相關盤口進入地區市場分數與 war_odds 候選。停火題照既有規則反向計分。tests/test_firms_markets.py 的搜尋清單同步。
+
+2026-12-29 新增 cuba 地區（poly_kw cuba／havana／guantanamo，poly_search cuba）。scoring.EXCLUDE 加入 impeach／resolution／condemn：彈劾、國會或聯合國決議、譴責類題目不是開戰機率，不列入市場因子（影響 WPI 與所有地區；目前這類題目交易量都很小）。
